@@ -57,6 +57,22 @@ describe('Optional read-only observations', () => {
     adapter.disconnect();
   });
 
+  it.each([
+    [['unsupported', 'unsupported'], 'unsupported'],
+    [['unsupported', 'observed'], 'unsupported'],
+    [['observed', 'unsupported'], 'unsupported'],
+    [['unsupported', 'missing'], 'unavailable'],
+    [['missing', 'unsupported'], 'unavailable'],
+    [['unsupported', 'missing', 'unsupported'], 'unavailable'],
+  ])('preserves peer service evidence for %j', (states, expected) => {
+    const reports = states.map(state => ({ state: 'current',
+      activity: { state: 'observed', jobs: [{}] },
+      services: state === 'observed' ? { state, services: [] } : { state },
+    }));
+    expect(summarizeObservation('/hierarchy', { inventory: { reports } }, 100, 100))
+      .toMatchObject({ state: 'observed', count: reports.length, serviceCount: null, serviceState: expected });
+  });
+
   it('uses upstream clock for local observations and receipt clock for their UI lifetime', () => {
     const summary = summarizeObservation('/orchestration/activity',
       { state: 'observed', observed_at: 228, jobs: [] }, 228, 100);

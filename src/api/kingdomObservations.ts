@@ -58,7 +58,11 @@ export function summarizeObservation(path: string, raw: any, upstreamNow?: numbe
       if (report.activity?.state !== 'observed' || !Array.isArray(report.activity.jobs)
           || report.activity.jobs.length > 20) missing = true;
       else jobs += report.activity.jobs.length;
-      if (report.services?.state === 'unsupported' && serviceState === 'observed') serviceState = 'unsupported';
+      if (report.services?.state === 'unsupported') {
+        // Repeated unsupported peers do not mean a failed observation. Missing
+        // evidence still takes precedence, regardless of report ordering.
+        if (serviceState === 'observed') serviceState = 'unsupported';
+      }
       else if (report.services?.state !== 'observed' || !Array.isArray(report.services.services)
           || report.services.services.length > 128) serviceState = 'unavailable';
       else services += report.services.services.length;
