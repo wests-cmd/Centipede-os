@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import type { ApiRequest, ApiResponse } from './routes';
+import { cgroupAvailableBytes, appendBoundedOutput } from './localInferenceBounds';
 
 const PREFIX = '/api/v1/local-ai';
 const MIN_AVAILABLE_BYTES = 1536 * 1024 * 1024;
@@ -37,11 +38,11 @@ export function memAvailableBytes(raw: string): number | null {
   const result = raw.match(/^MemAvailable:\s*(\d+)\s+kB$/m);
   if (!result) return null;
   const kib = Number(result[1]);
-  return Number.isSafeInteger(kib) && kib > 0 ? kib * 1024 : null;
+  return Number.isSafeInteger(kib * 1024) && kib > 0 ? kib * 1024 : null;
 }
 
 export function memoryAdmitted(availableBytes: number | null, measuredKiB: number): boolean {
-  return availableBytes !== null && Number.isSafeInteger(measuredKiB) &&
+  return availableBytes !== null && Number.isSafeInteger(availableBytes) && Number.isSafeInteger(measuredKiB) &&
     measuredKiB > 0 && measuredKiB <= RSS_MAX_KIB &&
     availableBytes >= Math.max(MIN_AVAILABLE_BYTES, measuredKiB * 1024 + RESERVE_BYTES);
 }
@@ -53,8 +54,17 @@ function chosenProfile(): Profile | null {
 }
 
 async function availableRam(): Promise<number | null> {
-  try { return memAvailableBytes(await readFile('/proc/meminfo', 'utf8')); }
-  catch { return null; }
+  try {
+    const host = memAvailableBytes(await readFile('/proc/meminfo', 'utf8'));
+    // A container may expose a finite v2 budget rather than the entire host.
+    // This observes the visible cgroup root, not every possible nested limit.
+    let limit: string;
+    try { limit = await readFile('/sys/fs/cgroup/memory.max', 'utf8'); }
+    catch (error: any) { return error?.code === 'ENOENT' ? host : null; }
+    if (limit.trim() === 'max') return host;
+    const usage = await readFile('/sys/fs/cgroup/memory.current', 'utf8');
+    return cgroupAvailableBytes(host, limit, usage);
+  } catch { return null; }
 }
 
 async function checkFile(path: string, what: string): Promise<string> {
@@ -177,6 +187,9 @@ async function runModel(verified: Verified, prompt: string): Promise<{ text: str
     const args = ['-m', verified.model, '-f', promptFile, '-c', String(profile.context),
       '-t', String(profile.threads), '-tb', String(profile.threads), '-ngl', '0',
       '-n', '128', '--single-turn', '--simple-io', '--no-display-prompt', '--fit', 'off'];
+    // Validation hashes the model and can take time; sample again before load.
+    if (!memoryAdmitted(await availableRam(), verified.maxRssKiB))
+      throw new Error('Available memory fell below the model admission threshold.');
     const start = Date.now();
     const child = spawn(verified.cli, args, {
       detached: true, stdio: ['ignore', 'pipe', 'pipe'],
@@ -222,8 +235,10 @@ async function runModel(verified: Verified, prompt: string): Promise<{ text: str
           if (error) fail(error); else done();
         };
         child.stdout?.on('data', (chunk: Buffer) => {
-          output = Buffer.concat([output, chunk]);
-          if (output.length > OUTPUT_MAX) abort('Local response was too large.');
+          if (failure) return;
+          const next = appendBoundedOutput(output, chunk, OUTPUT_MAX);
+          if (next === null) abort('Local response was too large.');
+          else output = next;
         });
         child.stderr?.on('data', (chunk: Buffer) => {
           stderrLength += chunk.byteLength;
