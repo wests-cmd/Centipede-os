@@ -195,7 +195,7 @@ async function runModel(verified: Verified, prompt: string): Promise<{ text: str
       detached: true, stdio: ['ignore', 'pipe', 'pipe'],
       env: { PATH: '/usr/bin:/bin', LANG: 'C', LC_ALL: 'C', HOME: folder },
     });
-    let output = Buffer.alloc(0);
+    let output: Buffer = Buffer.alloc(0);
     let stderrLength = 0;
     let maxRss = 0;
     let failure = '';
