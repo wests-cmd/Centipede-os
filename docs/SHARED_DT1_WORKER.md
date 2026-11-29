@@ -1,0 +1,3 @@
+# Shared worker integration
+
+The owner intends to reuse the [Kingdom shared chat worker protocol](https://github.com/wests-cmd/kingdom/pull/203) for multiple independent repositories. It is currently a draft and not a commissioned connection. Queue location, enrolled projects, credentials, host details and job results are private owner configuration, not public project documentation. Use only the existing authorized worker and locally enrolled recipes after physical commissioning; a submitted request is not proof of execution. Do not create independent remote-shell services or bypass the release gate.
