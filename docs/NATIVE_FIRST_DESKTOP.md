@@ -15,3 +15,5 @@ The boot probe now separately observes desktop-user executable paths for XFCE se
 - Never count screenshots, an installed binary or an API response as proof of an end-to-end operation. Preserve the existing physical installation until its supported update path and backups are confirmed.
 
 No changes are made to an already installed DT1 by committing this branch. Full ISO/QEMU and physical acceptance are required.
+
+The physical snapshot checks the current X11 window manager's EWMH self-reference and name plus native executable presence. An optional dashboard process observation is non-gating; the combined snapshot still tests the local service separately. Mouse-only operations, dashboard launch, and web-service-outage usability remain explicit unverified human acceptance items.
