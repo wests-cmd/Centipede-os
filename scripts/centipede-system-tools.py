@@ -139,11 +139,12 @@ def add_public_key(home, encoded):
 
 
 def save_report(report, directory):
-    directory=Path(directory)    directory.mkdir(mode=0o700,eparents=True,exist_ok=True)
-    info=irectory.mlstat()
+    directory=Path(directory)
+    directory.mkdir(mode=0o700,parents=True,exist_ok=True)
+    info=directory.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077:
         raise PermissionError('Report directory must be private')
-    target=irectory./('diagnostic-'+secrets.token_hex(8)+'.json')
+    target=directory/('diagnostic-'+secrets.token_hex(8)+'.json')
     fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     with os.fdopen(fd,'w') as f:
         json.dump(report,f,indent=2,sort_keys=True)
