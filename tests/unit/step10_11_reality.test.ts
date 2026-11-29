@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { integrationRegistry } from '../../src/workspace/registry';
-import { workflowEngine } from '../../src/workflow/engine';
-import { workflowPersistenceStore } from '../../src/workflow/persistence';
+import { WorkflowEngine, workflowEngine } from '../../src/workflow/engine';
+import { WorkflowPersistenceStore } from '../../src/workflow/persistence';
 import { WorkflowDefinition } from '../../src/workflow/types';
 
 describe('Step 10 & 11 — Production Reality & Security Adversarial Suite', () => {
@@ -51,13 +51,33 @@ describe('Step 10 & 11 — Production Reality & Security Adversarial Suite', () 
     expect(() => workflowEngine.registerWorkflow(activeWorkflow)).toThrow('WORKFLOW_IMMUTABLE');
   });
 
-  it('Test 4 — Workflow Persistence Store Persists State across Restart', () => {
-    const durableState = workflowPersistenceStore.exportDurableState();
+  it('Test 4 — Workflow Persistence Store Persists State across Restart', async () => {
+    // Other adversarial suites can register deliberately invalid dependencies.
+    // Export a clean store and import into a distinct instance, as on restart.
+    const original = new WorkflowPersistenceStore();
+    new WorkflowEngine(original);
+    const durableState = original.exportDurableState();
     expect(durableState).toContain('wf_invoice_cleanup');
 
-    // Recover state
-    workflowPersistenceStore.recoverFromState(durableState);
-    const recovered = workflowPersistenceStore.getWorkflow('wf_invoice_cleanup');
+    const restarted = new WorkflowPersistenceStore();
+    restarted.recoverFromState(durableState);
+    const recovered = restarted.getWorkflow('wf_invoice_cleanup');
     expect(recovered?.name).toBe('Invoice Cleanup & Archive Routine');
+    expect(recovered?.steps[1].dependsOnStepIds).toEqual(['step_1']);
+    expect(recovered?.trustState).toBe('REVIEW_REQUIRED');
+    await expect(new WorkflowEngine(restarted).executeWorkflow('wf_invoice_cleanup')).rejects.toThrow('WORKFLOW_BLOCKED');
+  });
+
+  it('rejects invalid dependency order atomically without replacing existing state', () => {
+    const original = new WorkflowPersistenceStore();
+    new WorkflowEngine(original);
+    const valid = original.getWorkflow('wf_invoice_cleanup')!;
+    original.saveWorkflow({ ...valid, workflowId: 'invalid-order', steps: [...valid.steps].reverse() });
+    const restarted = new WorkflowPersistenceStore();
+    restarted.saveWorkflow({ ...valid, workflowId: 'existing' });
+    expect(() => restarted.recoverFromState(original.exportDurableState())).toThrow('Invalid dependency order');
+    expect(restarted.getWorkflow('wf_invoice_cleanup')).toBeUndefined();
+    expect(restarted.getWorkflow('invalid-order')).toBeUndefined();
+    expect(restarted.getWorkflow('existing')).toEqual({ ...valid, workflowId: 'existing' });
   });
 });
