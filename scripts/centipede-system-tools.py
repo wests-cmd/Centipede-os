@@ -226,7 +226,7 @@ class SystemCenter:
         self.save=tk.Button(controls,text='Save private report',command=self.save_local,state='disabled');self.save.pack(side='left')
         self.send=tk.Button(controls,text='Reply to private probe',command=self.send_private,state='disabled');self.send.pack(side='left')
         tk.Button(controls,text='Import SSH public key',command=self.enroll).pack(side='left')
-        self.output=scrolledtext.ScrolledText(root,wrap='word',height=18);self.output.pack(fill='both',expand=True,padx=12,pady=8)
+        self.output=scrolledtext.ScrolledText(root,wrap='word',height=18,state='disabled');self.output.pack(fill='both',expand=True,padx=12,pady=8)
         self.status=tk.StringVar(value='No live check yet. No settings changed.')
         tk.Label(root,textvariable=self.status,wraplength=740).pack(pady=4)
         root.after(150,self.poll)
@@ -238,9 +238,19 @@ class SystemCenter:
         except OSError:
             self.status.set('Launch failed — application is unavailable.')
 
+    def show_snapshot(self, text):
+        self.output.config(state='normal')
+        try:
+            self.output.delete('1.0','end')
+            self.output.insert('end',text)
+        finally:
+            self.output.config(state='disabled')
+
     def collect(self):
         if self.busy: return
         self.busy=True
+        self.report=None
+        self.show_snapshot('')
         self.save.config(state='disabled');self.send.config(state='disabled')
         self.status.set('Collecting read-only system information…')
         threading.Thread(target=self.background,args=('report',inventory),daemon=True).start()
@@ -257,7 +267,7 @@ class SystemCenter:
             if kind=='report':
                 self.report=value
                 self.published=False
-                self.output.delete('1.0','end');self.output.insert('end',json.dumps(value,indent=2))
+                self.show_snapshot(json.dumps(value,indent=2,sort_keys=True))
                 self.save.config(state='normal');self.send.config(state='normal' if os.access('/usr/bin/gh',os.X_OK) else 'disabled')
                 self.status.set('Snapshot collected. Inspect failed/unavailable fields before sending.')
             elif kind=='sent':
@@ -266,6 +276,7 @@ class SystemCenter:
         self.root.after(150,self.poll)
 
     def save_local(self):
+        if self.busy or self.report is None: return
         try:
             path=save_report(self.report,Path.home()/'.local/share/centipede/system-reports')
             self.status.set('Private report saved: '+str(path))
@@ -282,6 +293,7 @@ class SystemCenter:
         self.busy=True
         self.published=True
         self.send.config(state='disabled')
+        self.save.config(state='disabled')
         self.status.set('Checking destination and sending once…')
         threading.Thread(target=self.background,args=('sent',lambda:send_report(repo,number,report)),daemon=True).start()
 
