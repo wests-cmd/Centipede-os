@@ -36,13 +36,13 @@ beforeEach(async () => {
     body:{ ownerCode: secret }, headers:{ 'x-centipede-owner-intent':'1' } });
   expect(login.status).toBe(200);
   session = login.data.sessionToken;
-});
+}, 30_000); // Allow bounded Windows ACL setup to finish before assertions.
 afterEach(async () => {
   await rm(root, { recursive: true, force: true });
   if (oldRoot === undefined) delete process.env.CENTIPEDE_FILES_ROOT; else process.env.CENTIPEDE_FILES_ROOT = oldRoot;
   if (oldToken === undefined) delete process.env.KINGDOM_API_TOKEN; else process.env.KINGDOM_API_TOKEN = oldToken;
   if (oldURL === undefined) delete process.env.KINGDOM_API_URL; else process.env.KINGDOM_API_URL = oldURL;
-});
+}, 30_000);
 
 describe('Centipede local Files security', () => {
   it('rejects a workspace writable by untrusted local users', async () => {
