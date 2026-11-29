@@ -102,4 +102,37 @@ class SystemToolsTests(unittest.TestCase):
             self.assertIsNone(ui.report)
         finally:root.destroy()
 
+    def test_snapshot_consent_and_failed_refresh(self):
+        if not os.environ.get('DISPLAY'):self.skipTest('needs X display')
+        root=m.tk.Tk()
+        try:
+            ui=m.SystemCenter(root)
+            snapshot={'username':'test-user','scope':'test'}
+            ui.results.put(('report',snapshot))
+            ui.poll()
+            self.assertEqual(str(ui.output['state']),'disabled')
+            ui.output.delete('1.0','end')
+            ui.output.insert('end','edited')
+            self.assertEqual(json.loads(ui.output.get('1.0','end')),snapshot)
+            with patch.object(m.threading,'Thread') as thread, \
+                 patch.object(m.simpledialog,'askstring',return_value='example/queue'), \
+                 patch.object(m.simpledialog,'askinteger',return_value=37), \
+                 patch.object(m.messagebox,'askyesno',return_value=True), \
+                 patch.object(m,'send_report',return_value=42) as send:
+                ui.send_private()
+                action=thread.call_args.kwargs['args'][1]
+                action()
+                send.assert_called_once_with('example/queue',37,snapshot)
+            ui.results.put(('sent',42))
+            ui.poll()
+            with patch.object(m.threading,'Thread'):
+                ui.collect()
+            ui.results.put(('error','Refresh failed'))
+            ui.poll()
+            self.assertIsNone(ui.report)
+            self.assertEqual(ui.output.get('1.0','end').strip(),'')
+            self.assertEqual(str(ui.save['state']),'disabled')
+            self.assertEqual(str(ui.send['state']),'disabled')
+        finally:root.destroy()
+
 if __name__=='__main__':unittest.main()
