@@ -35,3 +35,5 @@ The model file must be read-only (`chmod a-w`, ideally owned by root), the model
 ## What is and isn't verified
 
 The source and CI tests can verify access controls, configured/disabled behavior, receipt checking, memory thresholds and an isolated fake executable lifecycle. They **cannot prove** actual `llama-cli` performance, thermal load, desktop responsiveness, Kingdom/DT1 worker failover or power-loss recovery on the target ~4 GiB machine. Those require a real machine and completed benchmark, as tracked in [issue #158](https://github.com/wests-cmd/Centipede-os/issues/158) and the GA gate [#150](https://github.com/wests-cmd/Centipede-os/issues/150).
+
+The CPU service now caps host available-memory readings by a visible finite cgroup v2 root limit, rejects unreadable finite usage, and resamples memory immediately before spawning the model. Output buffering is hard-bounded even while termination is in flight. This does not certify nested cgroup limits, real models, or physical-device performance.
