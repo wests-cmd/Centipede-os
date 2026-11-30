@@ -98,3 +98,23 @@ test('signature wallpaper spans the desktop and stays behind scrollable Home, wi
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: 'test-results/signature-desktop-mobile.png' });
 });
+
+
+test('background settings show actual distinct still renderings and local app shortcuts are explicit',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('centipede_first_run_completed','true'));
+  await page.goto('/');
+  const home=page.getByRole('region',{name:'Everyday apps'});
+  await expect(home.getByRole('link',{name:'Open Documents locally'})).toHaveAttribute('href','centipede-app://open/writer');
+  await expect(home.getByRole('link',{name:'Open File manager locally'})).toHaveAttribute('href','centipede-app://open/files');
+  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Settings',exact:true}).click();
+  const section=page.getByRole('region',{name:'Home screen visual'});
+  const canvases=section.locator('canvas');
+  await expect(canvases).toHaveCount(4);
+  await expect.poll(async()=>new Set(await canvases.evaluateAll(nodes=>nodes.map(n=>(n as HTMLCanvasElement).toDataURL()))).size).toBe(4);
+  const dragon=section.getByRole('button',{name:/Neon Dragon/}).locator('canvas');
+  await dragon.scrollIntoViewIfNeeded();
+  const before=await dragon.evaluate((c:HTMLCanvasElement)=>c.toDataURL());
+  await page.waitForTimeout(350);
+  expect(await dragon.evaluate((c:HTMLCanvasElement)=>c.toDataURL())).toBe(before);
+  await expect(section.getByText('No custom background saved')).toBeVisible();
+});

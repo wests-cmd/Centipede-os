@@ -21,6 +21,17 @@ import threading
 import queue
 
 APPS = {
+    'Web browser': ('/usr/bin/chromium',),
+    'Documents (Writer)': ('/usr/bin/libreoffice','--writer'),
+    'Spreadsheets (Calc)': ('/usr/bin/libreoffice','--calc'),
+    'Email & calendar': ('/usr/bin/thunderbird',),
+    'Music & video': ('/usr/bin/vlc',),
+    'Text editor': ('/usr/bin/mousepad',),
+    'Calculator': ('/usr/bin/galculator',),
+    'Archive manager': ('/usr/bin/xarchiver',),
+    'PDF viewer': ('/usr/bin/evince',),
+    'Image viewer': ('/usr/bin/ristretto',),
+    'Screenshot': ('/usr/bin/xfce4-screenshooter',),
     'Real Linux terminal': ('/usr/bin/xfce4-terminal',),
     'Files (Thunar)': ('/usr/bin/thunar',),
     'On-screen keyboard': ('/usr/bin/onboard',),

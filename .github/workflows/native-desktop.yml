@@ -7,6 +7,8 @@ on:
       - 'scripts/test_native_desktop*.py'
       - 'scripts/centipede-system-tools.py'
       - 'scripts/test_native_system_tools.py'
+      - 'scripts/centipede-app-launch.py'
+      - 'scripts/test_native_app_launch.py'
       - 'scripts/build-live-image.sh'
       - '.github/workflows/native-desktop.yml'
   push:
@@ -23,6 +25,8 @@ jobs:
       - uses: actions/checkout@v4.2.2
       - name: Policy tests
         run: python3 -m unittest discover -s scripts -p test_native_desktop.py -v
+      - name: Check fixed native application launcher and independent consent
+        run: python3 scripts/test_native_app_launch.py -v
       - name: Install disposable X11 fixture
         run: |
           test -s /etc/apt/sources.list.d/ubuntu.sources

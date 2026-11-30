@@ -47,6 +47,7 @@ test -x "$BUILD/config/includes.chroot/usr/local/bin/centipede-native-speech"
 
 install -m 0755 "$ROOT/scripts/centipede-system-tools.py" "$BUILD/config/includes.chroot/usr/local/bin/centipede-system-tools"
 test -x "$BUILD/config/includes.chroot/usr/local/bin/centipede-system-tools"
+install -m 0755 "$ROOT/scripts/centipede-app-launch.py" "$BUILD/config/includes.chroot/usr/local/bin/centipede-app-launch"
 
 cd "$BUILD"
 lb config \
