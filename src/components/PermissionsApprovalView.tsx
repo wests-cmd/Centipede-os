@@ -19,7 +19,7 @@ export const PermissionsApprovalView: React.FC<PermissionsApprovalViewProps> = (
   const [unlocked, setUnlocked] = useState(kingdomActions.isUnlocked());
   const [readError, setReadError] = useState('Approvals have not been read yet.');
   const [observed, setObserved] = useState(false);
-  const localChannel = () => adapter.isReadOnlyConnection() && new URL(adapter.getBaseUrl()).origin === window.location.origin;
+  const localChannel = () => { try { return adapter.isReadOnlyConnection() && new URL(adapter.getBaseUrl()).origin === window.location.origin; } catch { return false; } };
   const [deciding, setDeciding] = useState(false);
   const [review, setReview] = useState<{ id: string; decision: 'approve' | 'deny'; snapshot: string } | null>(null);
   const inFlight = useRef(false);
@@ -172,7 +172,7 @@ export const PermissionsApprovalView: React.FC<PermissionsApprovalViewProps> = (
         <p className="text-sm text-slate-300">Request {review.id}. Inspect the exact operation and parameters below. Approval grants the request, not proof of task success.</p>
         <pre className="text-xs whitespace-pre-wrap break-all max-h-64 overflow-auto text-slate-200">{JSON.stringify(JSON.parse(review.snapshot), null, 2)}</pre>
         <div className="flex gap-3">
-          <button type="button" disabled={deciding || !unlocked || !!readError} onClick={() => void confirmDecision()} className="rounded-lg border border-blue-600 px-4 py-2 disabled:opacity-40">Confirm {review.decision}</button>
+          <button type="button" disabled={deciding || !localChannel() || !unlocked || !!readError} onClick={() => void confirmDecision()} className="rounded-lg border border-blue-600 px-4 py-2 disabled:opacity-40">Confirm {review.decision}</button>
           <button type="button" disabled={deciding} onClick={() => setReview(null)} className="rounded-lg border border-slate-600 px-4 py-2">Back</button>
         </div>
       </section>}

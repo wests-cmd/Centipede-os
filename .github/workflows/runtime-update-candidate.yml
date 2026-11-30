@@ -5,6 +5,8 @@ on:
       - 'src/**'
       - 'scripts/runtime-update.py'
       - 'tests/test_runtime_update.py'
+      - 'tests/runtime-ui/**'
+      - 'playwright.runtime.config.ts'
       - '.github/workflows/runtime-update-candidate.yml'
       - 'package.json'
   workflow_dispatch:
@@ -36,6 +38,10 @@ jobs:
           tar -czf centipede-runtime.tar.gz -C bundle bin web manifest.json
           sha256sum centipede-runtime.tar.gz > centipede-runtime.sha256
           cat centipede-runtime.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify actual approval buttons through packaged Node server
+        run: |
+          bun x playwright install --with-deps chromium
+          bun x playwright test --config playwright.runtime.config.ts
       - uses: actions/upload-artifact@v4
         with:
           name: centipede-reviewed-runtime-candidate
