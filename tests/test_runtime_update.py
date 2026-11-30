@@ -38,3 +38,15 @@ class RuntimeArchiveTests(unittest.TestCase):
                 for name,data in [('manifest.json',json.dumps(dict(format=2,architecture='linux-x86_64',revision='a'*40,version='1.0.1')).encode()),('bin/centipede-server',b'binary'),('web/index.html',b'index')]:
                     m=tarfile.TarInfo(name);m.size=len(data);tar.addfile(m,io.BytesIO(data))
             with self.assertRaises(ValueError): update.extract(archive,dest)
+
+    def test_bundled_node_layout(self):
+        from unittest.mock import patch
+        exe=update.ROOT/'releases/1.0.1-node-eaa3754/bin/node'
+        entry=update.ROOT/'releases/1.0.1-node-eaa3754/bin/server.mjs'
+        with patch.object(Path,'resolve',lambda self,**kw:self), patch.object(update,'trusted_release_file',side_effect=lambda p:p) as trust:
+            self.assertEqual(update.node_entry([str(exe),str(entry)],exe),entry)
+            self.assertEqual([c.args[0] for c in trust.call_args_list],[exe,entry])
+            with self.assertRaises(ValueError):
+                update.node_entry([str(exe),str(entry),'--extra'],exe)
+            with self.assertRaises(ValueError):
+                update.node_entry(['/tmp/node',str(entry)],Path('/tmp/node'))

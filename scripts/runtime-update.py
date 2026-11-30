@@ -81,18 +81,30 @@ def extract(archive, dest):
         raise ValueError('Missing or invalid runtime manifest')
     return manifest
 
+def trusted_release_file(path):
+    # Every ancestor must be immutable to the service and other non-root users.
+    if path.resolve(strict=True) != path or not path.is_relative_to(ROOT):
+        raise ValueError('Unsafe release path')
+    for ancestor in (path, *path.parents):
+        st=ancestor.lstat()
+        if st.st_uid != 0 or st.st_mode & 0o022 or stat.S_ISLNK(st.st_mode):
+            raise ValueError('Unsafe release ownership: '+str(ancestor))
+    if not path.is_file(): raise ValueError('Expected release file')
+    return path
+
 def node_entry(argv, exe):
-    # Only a standard installed Node binary and exact Centipede release entry.
+    # DT1 ships a private Node runtime instead of a system Node installation.
     if exe not in {Path('/usr/bin/node'),Path('/usr/local/bin/node'),Path('/usr/bin/nodejs')}:
-        raise ValueError('Unsupported legacy Node executable')
+        if (not exe.is_relative_to(ROOT/'releases') or exe.parent.name != 'bin'
+                or exe.name != 'node' or exe.parent.parent.parent != ROOT/'releases'):
+            raise ValueError('Unsupported legacy Node executable')
+        trusted_release_file(exe)
     if len(argv)!=2 or not Path(argv[1]).is_absolute():
         raise ValueError('Unsupported legacy Node invocation')
     entry=Path(argv[1]).resolve(strict=True)
     if not (entry.is_relative_to(ROOT/'releases') or entry.is_relative_to(STORE)) or entry.suffix not in {'.mjs','.js','.cjs'}:
         raise ValueError('Unrecognized legacy runtime entry')
-    st=entry.stat()
-    if st.st_uid!=0 or st.st_mode&0o022: raise ValueError('Unsafe legacy entry ownership')
-    return entry
+    return trusted_release_file(entry)
 
 def live_process():
     pid=int(cmd('systemctl','show',SERVICE,'-p','MainPID','--value'))
