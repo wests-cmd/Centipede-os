@@ -9,6 +9,9 @@ on:
       - 'playwright.runtime.config.ts'
       - '.github/workflows/runtime-update-candidate.yml'
       - 'package.json'
+  push:
+    branches: [main]
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read

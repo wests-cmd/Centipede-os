@@ -9,6 +9,8 @@ on:
       - 'scripts/test_native_system_tools.py'
       - 'scripts/build-live-image.sh'
       - '.github/workflows/native-desktop.yml'
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
