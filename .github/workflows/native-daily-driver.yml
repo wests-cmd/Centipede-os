@@ -44,6 +44,8 @@ jobs:
           rm -rf "$fixture"
       - name: Exercise real native apps without networking or assistant
         run: |
-          docker run --rm --network none --memory 768m --cpus 2 --pids-limit 256 \
-            -v "$PWD:/repo:ro" centipede-native-daily-driver \
-            dbus-run-session -- xvfb-run -a -s "-screen 0 1024x768x24" python3 -B /repo/scripts/test_native_daily_driver.py -v
+          for test in test_real_terminal_files_and_settings_without_assistant test_registered_local_app_handler_requires_real_consent; do
+            docker run --rm --network none --memory 768m --cpus 2 --pids-limit 256 \
+              -v "$PWD:/repo:ro" centipede-native-daily-driver \
+              dbus-run-session -- xvfb-run -a -s "-screen 0 1024x768x24" python3 -B /repo/scripts/test_native_daily_driver.py -v "DailyDriver.$test"
+          done

@@ -36,12 +36,15 @@ class DailyDriver(unittest.TestCase):
         self.assertNotEqual(os.geteuid(), 0)
         self.assertEqual(os.environ.get("CENTIPEDE_NATIVE_FIXTURE"), "1")
         wm=subprocess.Popen(["xfwm4","--compositor=off"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        requests=[]
         try:
             wait_for(lambda: "window id #" in command("xprop","-root","_NET_SUPPORTING_WM_CHECK"),"window manager")
             self.assertIn("centipede-app-launch.desktop",command("gio","mime","x-scheme-handler/centipede-app"))
             uri="centipede-app://open/files"
             def prompt():
-                command("gio","open",uri)
+                # Do not capture inherited stdout: the launcher waits for the real dialog.
+                request=subprocess.Popen(["gio","open",uri],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                requests.append(request)
                 return wait_for(lambda: window_for("zenity","Centipede local application"),"local consent dialog")
             def focus(window):
                 command("wmctrl","-ia",window)
@@ -51,20 +54,29 @@ class DailyDriver(unittest.TestCase):
             command("xdotool","key","Escape")
             wait_for(lambda:not window_for("zenity","Centipede local application"),"dismissed consent")
             # Allow enough time for a denied request to reveal an unexpected launch.
+            self.assertEqual(requests[-1].wait(timeout=8),0)
             time.sleep(.75)
             self.assertIsNone(window_for("thunar"))
             dialog=prompt()
             focus(dialog)
-            command("xdotool","key","Return")
+            # Explicit affirmative choice; the dialog defaults to Cancel.
+            command("xdotool","key","Shift+Tab")
+            command("xdotool","key","space")
             wait_for(lambda:not window_for("zenity","Centipede local application"),"accepted consent")
             files=wait_for(lambda:window_for("thunar"),"actual local file manager after consent")
             self.assertTrue(files)
+            self.assertEqual(requests[-1].wait(timeout=8),0)
             command("wmctrl","-ic",files)
             wait_for(lambda:not window_for("thunar"),"closed local file manager")
             invalid=subprocess.run(["/usr/local/bin/centipede-app-launch","centipede-app://open/terminal?cmd=id"],timeout=5,check=False,capture_output=True)
             self.assertEqual(invalid.returncode,2)
             self.assertIsNone(window_for("xfce4-terminal"))
         finally:
+            for request in requests:
+                if request.poll() is None:
+                    request.terminate()
+                    try:request.wait(timeout=3)
+                    except subprocess.TimeoutExpired:request.kill();request.wait(timeout=3)
             wm.terminate()
             try:wm.wait(timeout=3)
             except subprocess.TimeoutExpired:

@@ -28,7 +28,7 @@ def launch(uri):
     if not os.access(argv[0],os.X_OK):
         raise RuntimeError("Application is not installed")
     # Any webpage can request this URI. Independent local confirmation is mandatory.
-    result=subprocess.run(["/usr/bin/zenity","--question","--title=Centipede local application","--text=Open "+name+" on this computer?","--timeout=30"],timeout=35,check=False)
+    result=subprocess.run(["/usr/bin/zenity","--question","--title=Centipede local application","--text=Open "+name+" on this computer?","--ok-label=Open","--cancel-label=Cancel","--default-cancel","--timeout=30"],timeout=35,check=False)
     if result.returncode!=0:
         return False
     subprocess.Popen(argv,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True,close_fds=True)

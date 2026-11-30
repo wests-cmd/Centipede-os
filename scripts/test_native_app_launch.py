@@ -24,6 +24,8 @@ class LauncherTests(unittest.TestCase):
         run.return_value=CompletedProcess(args=['zenity'], returncode=0)
         self.assertTrue(m.launch("centipede-app://open/files"))
         self.assertEqual(popen.call_args.args[0],("/usr/bin/thunar",))
+        self.assertIn("--default-cancel",run.call_args.args[0])
+        self.assertIn("--ok-label=Open",run.call_args.args[0])
     @patch.object(m.os,"getuid",return_value=0)
     @patch.object(m.subprocess,"Popen")
     def test_no_root(self,popen,*_):
