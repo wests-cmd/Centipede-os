@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { IDENTITY_READ_PATHS, type KingdomIdentity } from '../api/kingdomIdentity';
 import { KingdomRuntimeInfo } from '../types';
 import { AlertTriangle, ExternalLink, Shield } from 'lucide-react';
 
 interface KingdomUpdateCenterProps {
   runtimeInfo: KingdomRuntimeInfo;
+  sameOriginProxy: boolean;
 }
 
 const connectionLabel = (state: KingdomRuntimeInfo['connectionState']): string => {
@@ -31,9 +33,44 @@ const connectionLabel = (state: KingdomRuntimeInfo['connectionState']): string =
   }
 };
 
-export const KingdomUpdateCenter: React.FC<KingdomUpdateCenterProps> = ({ runtimeInfo }) => {
+export const KingdomUpdateCenter: React.FC<KingdomUpdateCenterProps> = ({ runtimeInfo, sameOriginProxy }) => {
   const currentVersion = runtimeInfo.connectedKingdomVersion || runtimeInfo.lastKnownKingdomVersion;
   const connected = runtimeInfo.connectionState === 'CONNECTED';
+  const [identity, setIdentity] = useState<KingdomIdentity[]>([]);
+  const [identityState, setIdentityState] = useState('Not read');
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    setIdentity([]);
+    if (!connected || !sameOriginProxy) { setIdentityState('Unavailable'); return () => controller.abort(); }
+    let busy = false;
+    const refresh = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const rows = await Promise.all(IDENTITY_READ_PATHS.map(async path => {
+          try {
+            const result = await fetch('/api/v1/kingdom'+path, {cache:'no-store',signal:controller.signal});
+            if (!result.ok) return null;
+            const data = await result.json() as KingdomIdentity;
+            return data.source === path && typeof data.targetOrigin === 'string' && Number.isFinite(data.receivedAt) ? data : null;
+          } catch { return null; }
+        }));
+        if (!cancelled) {
+          const current = rows.filter((row): row is KingdomIdentity => row !== null);
+          setIdentity(current);
+          setIdentityState(current.length === 2 ? 'API reported' : current.length ? 'Partial API response' : 'Unavailable');
+        }
+      } finally { busy = false; }
+    };
+    void refresh();
+    const timer = setInterval(refresh, 15000);
+    return () => {cancelled=true;controller.abort();clearInterval(timer);};
+  }, [connected,sameOriginProxy]);
+  const current = connected && sameOriginProxy ? identity.filter(row => Date.now()-row.receivedAt >= -5000 && Date.now()-row.receivedAt < 30000) : [];
+  const version = current.find(row => row.source === '/api/system/version');
+  const compatibility = current.find(row => row.source === '/api/system/compatibility');
+  const consistent = !version || !compatibility || version.targetOrigin === compatibility.targetOrigin;
 
   return (
     <section
@@ -75,6 +112,24 @@ export const KingdomUpdateCenter: React.FC<KingdomUpdateCenterProps> = ({ runtim
         </div>
       </dl>
 
+      <section aria-label="Kingdom runtime identity" className="rounded-xl border border-slate-700 p-3 space-y-2">
+        <h4 className="font-semibold">Connected runtime identity</h4>
+        <p className="text-xs text-slate-400">{current.length && consistent ? identityState : 'Unavailable or stale'} — API metadata, not Docker image attestation.</p>
+        <dl className="grid gap-2 text-sm sm:grid-cols-2">
+          {[
+            ['Configured upstream origin', consistent ? (version?.targetOrigin || compatibility?.targetOrigin) : null],
+            ['Runtime API version', consistent ? (version?.runtimeVersion || compatibility?.runtimeVersion) : null],
+            ['Product version', consistent ? compatibility?.productVersion : null],
+            ['Contract version', consistent ? compatibility?.contractVersion : null],
+            ['API-reported source revision', consistent ? (version?.reportedRevision || compatibility?.reportedRevision) : null],
+            ['Reported release channel', consistent ? version?.releaseChannel : null],
+            ['Installed container/image identity', null],
+            ['Verified available update', null],
+            ['Kingdom resource usage', null],
+          ].map(([name,value]) => <div key={name}><dt className="text-xs text-slate-400">{name}</dt><dd className="break-all">{value || 'Unknown — not verified'}</dd></div>)}
+        </dl>
+        <p className="text-xs text-slate-400">Host/container identity, signed update availability, resource attribution and rollback need a separate trusted host broker. A version label does not identify the deployed image.</p>
+      </section>
       <a
         href="https://github.com/wests-cmd/kingdom/releases"
         target="_blank"
