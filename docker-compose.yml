@@ -4,5 +4,6 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "3000:3000"
+      # Local-only by default: this preview has no authenticated remote TLS endpoint.
+      - "127.0.0.1:3000:3000"
     restart: unless-stopped
