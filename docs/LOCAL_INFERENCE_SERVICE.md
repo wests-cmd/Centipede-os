@@ -29,7 +29,7 @@ The model file must be read-only (`chmod a-w`, ideally owned by root), the model
 
 - Linux-only `MemAvailable` gate requires at least 1.5 GiB available before inference **and** measured peak RSS plus a 512 MiB OS reserve. A missing measurement or changed model/runtime is `blocked`, not `ready`.
 - One inference request per Centipede server process. The model is an on-demand child, not a persistent RAM-resident daemon. Max 128 generated tokens, 90 seconds, one/two CPU threads, and no GPU offload. Prompt text goes in a private temporary file, **not** process command-line arguments; the directory is removed afterwards.
-- The helper monitors system available RAM and child RSS, signals its process group on over-budget generations, limits text output to 12 KiB and fails closed. It never attempts to install packages, call tools, approve actions or send prompts to the internet.
+- The helper samples system available RAM and child RSS immediately and throughout generation. Missing or malformed `/proc/<pid>/status`, or a child that exits before any valid RSS sample, fails closed and terminates the process group. Output is capped at 12 KiB. It never attempts to install packages, call tools, approve actions or send prompts to the internet.
 - Answers are labeled **unverified model text** in Segmentor. Complex work is still explicitly submitted through the existing separately authorized Kingdom action route and obtains a canonical Kingdom task ID. No automatic complex-task re-routing or permissions can be inferred from model text.
 
 ## What is and isn't verified

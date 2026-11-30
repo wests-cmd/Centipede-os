@@ -112,7 +112,7 @@ describe('local CPU-only model admission', () => {
 if (process.platform === 'linux') {
   describe('local inference with an isolated fake executable — no real LLM claimed', () => {
     it('returns only generated text and an explicit no-actions receipt when configured', async () => {
-      await configureFakeModel();
+      await configureFakeModel(true);
       const ready = await api('status', 'GET');
       expect(ready.status).toBe(200);
       expect(ready.data).toMatchObject({
@@ -125,6 +125,7 @@ if (process.platform === 'linux') {
       expect(result.data.actionsExecuted).toBe(false);
       expect(result.data.approvalGranted).toBe(false);
       expect(result.data.text).toContain('unverified offline explanation');
+      expect(result.data.observedRssKiB).toBeGreaterThan(0);
       expect(result.data).not.toHaveProperty('taskId');
     });
     it('rejects altered GGUF files and unmatched runtime/benchmark identities', async () => {
