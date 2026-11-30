@@ -1,7 +1,8 @@
 import importlib.util
 from pathlib import Path
 import unittest
-from unittest.mock import patch,Mock
+from unittest.mock import patch
+from subprocess import CompletedProcess
 spec=importlib.util.spec_from_file_location("launcher",Path(__file__).with_name("centipede-app-launch.py"))
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
@@ -17,10 +18,10 @@ class LauncherTests(unittest.TestCase):
     @patch.object(m.subprocess,"Popen")
     @patch.object(m.subprocess,"run")
     def test_local_consent_and_fixed_argv(self,run,popen,*_):
-        run.return_value=Mock(returncode=1)
+        run.return_value=CompletedProcess(args=['zenity'], returncode=1)
         self.assertFalse(m.launch("centipede-app://open/files"))
         popen.assert_not_called()
-        run.return_value=Mock(returncode=0)
+        run.return_value=CompletedProcess(args=['zenity'], returncode=0)
         self.assertTrue(m.launch("centipede-app://open/files"))
         self.assertEqual(popen.call_args.args[0],("/usr/bin/thunar",))
     @patch.object(m.os,"getuid",return_value=0)
