@@ -79,7 +79,7 @@ PY
         VISIBLE_DESKTOP=1
         break
       fi
-      sleep 2
+      sleep 1
     done
     [[ "$VISIBLE_DESKTOP" == 1 ]] || { echo "QEMU reached service readiness but did not render a visible desktop after 30 seconds: $NAME" >&2; exit 1; }
     grep -Fq 'CENTIPEDE_NATIVE_SESSION_READY:' "$SERIAL" || { echo 'Native XFCE session evidence missing.' >&2; exit 1; }
