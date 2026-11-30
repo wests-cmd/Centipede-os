@@ -69,7 +69,7 @@ describe('Debian live-image static web hardening and fallback', () => {
       'class Gone:',
       '    def __enter__(self): return self',
       '    def __exit__(self, *args): return False',
-      '    def read(self): raise ProcessLookupError(errno.ESRCH, "process exited")',
+      '    def read(self): raise OSError(errno.ESRCH, "process exited")',
       'def opened(path, *args, **kwargs):',
       '    if path == "/proc/101/status" or path == "/proc/102/cmdline": return Gone()',
       '    if path.endswith("/status"): return io.StringIO("Uid:\\t1000\\t1000\\t1000\\t1000\\n")',
