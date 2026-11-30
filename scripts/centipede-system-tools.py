@@ -236,6 +236,17 @@ class SystemCenter:
             self.status.set('Private report saved: '+str(path))
         except Exception: self.status.set('Could not save private report.')
 
+    def enroll(self):
+        path=filedialog.askopenfilename(title='Select your existing SSH PUBLIC key (.pub)',filetypes=[('Public keys','*.pub')],parent=self.root)
+        if not path: return
+        try:
+            encoded,fingerprint=read_public_key(path)
+            identity=local_identity()
+            if not messagebox.askyesno('Authorize remote login','Allow the holder of this public key to sign in as '+identity['username']+' on '+identity['hostname']+'?\\n\\n'+fingerprint+'\\n\\nCompare this fingerprint with your trusted source. Existing keys and SSH server settings remain unchanged.',parent=self.root): return
+            self.status.set(add_public_key(Path(pwd.getpwuid(os.getuid()).pw_dir),encoded))
+        except Exception as error: self.status.set('Key not enrolled: '+str(error))
+
+
 def main():
     if os.getuid()==0:
         raise SystemExit('Run as your normal desktop user, not root.')

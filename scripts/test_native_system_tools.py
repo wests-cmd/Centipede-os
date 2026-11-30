@@ -78,6 +78,7 @@ class SystemToolsTests(unittest.TestCase):
             ui=m.SystemCenter(root);root.update()
             self.assertFalse(ui.busy)
             self.assertFalse(hasattr(ui,'send'))
+            self.assertTrue(callable(ui.enroll))
             self.assertIsNone(ui.report)
             self.assertIn('Remote diagnostic delivery is disabled',ui.status.get())
         finally:root.destroy()
