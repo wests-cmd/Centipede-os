@@ -138,6 +138,7 @@ class PreviewGateTests(unittest.TestCase):
                     "centipede-docker-image-1.0.2.tar",
                     "release-manifest.json",
                     "SHA256SUMS",
+                    "centipede-runtime-1.0.2-linux-x86_64.tar.gz", "runtime-update.py", "runtime-SHA256SUMS", "runtime-release.json",
                 ]
                 return {"tag_name": release.TAG, "prerelease": True, "draft": False,
                         "assets": [{"name": x, "size": 100} for x in names]}
