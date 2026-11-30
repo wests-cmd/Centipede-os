@@ -16,7 +16,7 @@ export function appendBoundedOutput(previous: Buffer, chunk: Buffer, maximum: nu
 
 export function parseProcessRssKiB(status: string): number | null {
   if (typeof status !== 'string') return null;
-  const rows = status.split(/\r?\n/).filter(line => /^VmRSS:\s*\d+\s+kB$/.test(line));
+  const rows = status.split(/\r?\n/).filter(line => line.startsWith('VmRSS:'));
   if (rows.length !== 1) return null;
   const match = /^VmRSS:\s*(\d+)\s+kB$/.exec(rows[0]);
   if (!match) return null;

@@ -19,7 +19,8 @@ describe('bounded local inference', () => {
   it('requires exactly one finite positive child RSS measurement', () => {
     expect(parseProcessRssKiB('Name: llama\nVmRSS:\t12345 kB\n')).toBe(12345);
     for (const status of ['', 'Name: llama', 'VmRSS: 0 kB', 'VmRSS: -1 kB',
-      'VmRSS: 9007199254740992 kB', 'VmRSS: 1 kB\nVmRSS: 2 kB']) {
+      'VmRSS: 9007199254740992 kB', 'VmRSS: 1 kB\nVmRSS: 2 kB',
+      'VmRSS: 1 kB\nVmRSS: invalid']) {
       expect(parseProcessRssKiB(status)).toBeNull();
     }
   });
