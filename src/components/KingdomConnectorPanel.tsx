@@ -46,7 +46,7 @@ export function KingdomConnectorPanel({available}:{available:boolean}) {
       <div><dt className="text-xs text-slate-400">Transport contract</dt><dd>Local stdio</dd></div>
       <div><dt className="text-xs text-slate-400">External client pairing</dt><dd>Unknown — not verified</dd></div>
       <div><dt className="text-xs text-slate-400">Read tools advertised</dt><dd>{visible.readTools.join(', ')||'None returned'}</dd></div>
-      <div><dt className="text-xs text-slate-400">Optional task admission</dt><dd>{visible.optionalTaskTools.join(', ')||'None returned'} — enablement unknown</dd></div>
+      <div><dt className="text-xs text-slate-400">Optional task admission</dt><dd>Disabled — scoped identity and owner review required</dd></div>
     </dl>}
     <p className="text-xs text-slate-400">Browser control, remote desktop input and remote MCP transport are not implemented by this contract. No external client is connected or granted permission by this check. Owner approval remains in Kingdom.</p>
   </section>;

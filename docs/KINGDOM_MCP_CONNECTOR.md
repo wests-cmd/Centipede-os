@@ -2,7 +2,7 @@
 
 Centipede consumes the fixed owner-authenticated Kingdom GET /integrations/mcp/contract through its existing same-origin read-only proxy. The Kingdom Engine management screen checks the contract against a narrow allowlist and displays what the connected service actually advertises. Old backends returning 404 are unsupported. No token, arbitrary endpoint, tool command or client pairing is forwarded.
 
-Kingdom implementation: https://github.com/wests-cmd/kingdom/pull/205 (stacked on v1.3). Initial connector is local stdio, not a remote ChatGPT connector. A reported contract does not establish installation, enrollment, authorization, live connection or successful execution. The optional workspace-listing request uses existing Kingdom admission and remains subject to its policy. No direct side-tab operation is claimed.
+Kingdom implementation: https://github.com/wests-cmd/kingdom/pull/205 (stacked on v1.3). Initial connector is local stdio, not a remote ChatGPT connector. A reported contract does not establish installation, enrollment, authorization, live connection or successful execution. Mutation admission, including workspace listing, is blocked until separately scoped identity and independent exact owner approval are implemented. Centipede rejects the older mutation-advertising contract. No direct side-tab operation is claimed.
 
 ## Acceptance gates for complete integration
 
@@ -13,3 +13,7 @@ Kingdom implementation: https://github.com/wests-cmd/kingdom/pull/205 (stacked o
 5. GUI enrollment, keyboard-free interaction, disconnect/revoke, real action receipts and secure update/recovery. Test actual hardware and the actual client; fixture tests do not establish deployment.
 
 No deployment or update of currently running DT1 is performed by this change.
+
+## Mandatory hostile-client gate
+
+Treat malicious websites, untrusted model output, compromised devices and stolen tokens as hostile. Default deny; never use browser content as authority. Require short-lived audience/scope-bound credentials, replay protection, signed device identity, exact action/target/parameters/expiry approval independent of autonomy, revocation, quarantine, kill switch, rate limits, safe audit, sandboxing and verified receipts. No owner credential in external tools, raw clipboard, password capture, unrestricted shell, Docker socket, or broad forwarding. Test origin spoofing, DNS rebinding, stale focus, cross-device substitution, revoked sessions, token theft, privilege escalation, prompt injection, replay, races and compromised node isolation. Block merge/release when evidence is missing or fails. These are mandatory development work, not claims of existing protection. No remote gateway or mutation activation until both projects independently pass these gates.

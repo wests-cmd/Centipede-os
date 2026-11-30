@@ -216,7 +216,7 @@ describe('MCP connector contract proxy',()=>{
     process.env.KINGDOM_API_URL='http://127.0.0.1:8000';process.env.KINGDOM_API_TOKEN='fixture-only';
     const req={path:'/api/v1/kingdom/integrations/mcp/contract',method:'GET' as const,isLocalAdmin:true,query:'?token=discard'};
     let calls=0;
-    const fixture={contract:'kingdom-mcp-local-v1',transport:'stdio',protocol:'2025-11-25',read_tools:['kingdom_status','kingdom_task_status','unknown'],optional_task_tools:['kingdom_request_workspace_list'],client_connection:'unknown',remote_http:false,browser_control:false,desktop_control:false,secret:'private'};
+    const fixture={contract:'kingdom-mcp-local-v1',transport:'stdio',protocol:'2025-11-25',read_tools:['kingdom_status','kingdom_task_status','unknown'],optional_task_tools:[],client_connection:'unknown',remote_http:false,browser_control:false,desktop_control:false,secret:'private'};
     globalThis.fetch=(async input=>{calls++;expect(String(input)).toBe('http://127.0.0.1:8000/integrations/mcp/contract');return Response.json(fixture);}) as typeof fetch;
     const response=await apiRouter.handleRequest(req);
     expect(response.status).toBe(200);
@@ -225,6 +225,8 @@ describe('MCP connector contract proxy',()=>{
     expect((await apiRouter.handleRequest({...req,isLocalAdmin:false})).status).toBe(403);
     expect((await apiRouter.handleRequest({...req,method:'POST'})).status).toBe(405);
     expect(calls).toBe(1);
+    globalThis.fetch=(async()=>Response.json({...fixture,optional_task_tools:['kingdom_request_workspace_list']})) as typeof fetch;
+    expect((await apiRouter.handleRequest(req)).status).toBe(502);
     globalThis.fetch=(async()=>Response.json({...fixture,browser_control:true})) as typeof fetch;
     expect((await apiRouter.handleRequest(req)).status).toBe(502);
     globalThis.fetch=(async()=>new Response('',{status:404})) as typeof fetch;
