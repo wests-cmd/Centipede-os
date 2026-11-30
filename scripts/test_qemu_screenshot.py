@@ -31,6 +31,14 @@ class QemuScreenshotTests(unittest.TestCase):
             result = module.inspect_screenshot(path)
             self.assertEqual(result["visible_pixels"], 480000)
 
+    def test_accepts_crlf_header_and_multiple_comments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "crlf-commented.ppm"
+            header = b"P6\r\n# created by QEMU\r\n800 600\r\n# RGB channels\r\n255\r\n"
+            path.write_bytes(header + bytes((2, 6, 23)) * (800 * 600))
+            result = module.inspect_screenshot(path)
+            self.assertEqual(result["visible_pixels"], 480000)
+
     def test_rejects_black_framebuffer(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "black.ppm"
