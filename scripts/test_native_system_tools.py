@@ -33,6 +33,11 @@ def api_fixture(private=True,owner=123,expired=False,fail_post=False):
 
 
 class SystemToolsTests(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.receipts=Path(temp.name)/'receipts'
+
     def test_parse_key(self):
         k,fp=m.parse_public_key(('ssh-ed25519 '+KEY+' comment\n').encode())
         self.assertEqual(k,KEY)
@@ -70,19 +75,29 @@ class SystemToolsTests(unittest.TestCase):
 
     def test_private_echo_bound_to_nonce(self):
         api,calls=api_fixture()
-        self.assertEqual(m.send_report('example/queue',37,{'scope':'test'},api),42)
+        self.assertEqual(m.send_report('example/queue',37,{'scope':'test'},api,self.receipts),42)
         self.assertTrue(calls[-1][2]['body'].startswith('CENTIPEDE-DIAGNOSTIC/v1 '+'b'*32+'\n'))
         self.assertEqual(sum(c[0]=='POST' for c in calls),1)
 
     def test_public_wrong_owner_or_expired_never_posts(self):
         for kw in ({'private':False},{'owner':321},{'expired':True}):
             api,calls=api_fixture(**kw)
-            with self.assertRaises((ValueError,PermissionError)):m.send_report('example/queue',37,{},api)
+            with self.assertRaises((ValueError,PermissionError)):m.send_report('example/queue',37,{},api,self.receipts)
             self.assertFalse(any(c[0]=='POST' for c in calls))
 
     def test_uncertain_post_not_success(self):
         api,calls=api_fixture(fail_post=True)
-        with self.assertRaises(RuntimeError):m.send_report('example/queue',37,{},api)
+        with self.assertRaises(RuntimeError):m.send_report('example/queue',37,{},api,self.receipts)
+        self.assertEqual(sum(c[0]=='POST' for c in calls),1)
+
+    def test_replay_after_new_sender_and_uncertain_response(self):
+        api,calls=api_fixture(fail_post=True)
+        with self.assertRaises(RuntimeError):
+            m.send_report('example/queue',37,{},api,self.receipts)
+        fresh_api,fresh_calls=api_fixture()
+        with self.assertRaisesRegex(RuntimeError,'already attempted'):
+            m.send_report('example/queue',37,{'changed':True},fresh_api,self.receipts)
+        self.assertFalse(any(c[0]=='POST' for c in fresh_calls))
         self.assertEqual(sum(c[0]=='POST' for c in calls),1)
 
     def test_inventory_reports_unavailable_commands(self):
