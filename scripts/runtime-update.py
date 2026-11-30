@@ -49,6 +49,24 @@ def private_root(path):
     if not stat.S_ISDIR(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022 or path.resolve() != path:
         raise ValueError('Unsafe installation directory: ' + str(path))
 
+def copy_archive(source_path, destination):
+    # Check the opened descriptor, never block opening a FIFO or follow a link.
+    fd=os.open(source_path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC)
+    with os.fdopen(fd,'rb') as source:
+        info=os.fstat(source.fileno())
+        if not stat.S_ISREG(info.st_mode) or not 0<info.st_size<=LIMIT:
+            raise ValueError('Nonempty bounded regular archive required')
+        with destination.open('xb') as out:
+            remaining=LIMIT
+            while True:
+                chunk=source.read(1024*1024)
+                if not chunk: break
+                remaining-=len(chunk)
+                if remaining<0: raise ValueError('Archive exceeds size limit')
+                out.write(chunk)
+            out.flush()
+            os.fsync(out.fileno())
+
 def extract(archive, dest):
     seen = set()
     total = 0
@@ -56,6 +74,7 @@ def extract(archive, dest):
         for m in t:
             p = PurePosixPath(m.name)
             if (m.name != str(p) or p.is_absolute() or '..' in p.parts or not p.parts
+                    or (m.name == 'manifest.json' and m.size > 4096)
                     or p.parts[0] not in {'web','bin','manifest.json'} or m.name in seen
                     or not (m.isfile() or m.isdir()) or len(seen) >= 20000
                     or (p.parts[0] == 'manifest.json' and (len(p.parts) != 1 or not m.isfile()))
@@ -73,8 +92,9 @@ def extract(archive, dest):
                     shutil.copyfileobj(src,out)
                 target.chmod(0o755 if m.name == 'bin/centipede-server' else 0o644)
     manifest = json.loads((dest/'manifest.json').read_text())
-    if (set(manifest) != {'revision','version','architecture','format'}
-            or manifest['format'] not in (1,2) or manifest['architecture'] != 'linux-x86_64'
+    if (not isinstance(manifest,dict) or set(manifest) != {'revision','version','architecture','format'}
+            or type(manifest['format']) is not int or manifest['format'] not in (1,2) or manifest['architecture'] != 'linux-x86_64'
+            or not isinstance(manifest['revision'],str) or not isinstance(manifest['version'],str)
             or not REV.fullmatch(manifest['revision']) or not VERSION.fullmatch(manifest['version'])
             or not (dest/'web/index.html').is_file() or not (dest/'bin/centipede-server').is_file()
             or (manifest['format']==2 and not (dest/'bin/server.mjs').is_file())):
@@ -114,9 +134,13 @@ def live_process():
     argv=[a.decode() for a in (proc/'cmdline').read_bytes().split(b'\0') if a]
     return exe,argv
 
+class NoHealthRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
 def service_health(binary, web, version=None, entry=None):
     deadline = time.monotonic()+30
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),NoHealthRedirect())
     while time.monotonic()<deadline:
         try:
             exe,argv=live_process()
@@ -189,15 +213,7 @@ def main():
         if target.exists(): raise ValueError('Release already staged; no automatic replay')
         with tempfile.TemporaryDirectory(dir=STORE) as tmp:
             temp=Path(tmp);copy=temp/'bundle.tar.gz';stage=temp/'stage';stage.mkdir()
-            with a.archive.open('rb') as source,copy.open('xb') as out:
-                if not stat.S_ISREG(os.fstat(source.fileno()).st_mode): raise ValueError('Regular archive required')
-                remaining=LIMIT
-                while True:
-                    chunk=source.read(1024*1024)
-                    if not chunk: break
-                    remaining-=len(chunk)
-                    if remaining<0: raise ValueError('Archive exceeds size limit')
-                    out.write(chunk)
+            copy_archive(a.archive,copy)
             with copy.open('rb') as f:
                 if hashlib.file_digest(f,'sha256').hexdigest()!=a.sha256: raise ValueError('Archive hash mismatch')
             manifest=extract(copy,stage)

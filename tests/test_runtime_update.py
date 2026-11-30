@@ -50,3 +50,34 @@ class RuntimeArchiveTests(unittest.TestCase):
                 update.node_entry([str(exe),str(entry),'--extra'],exe)
             with self.assertRaises(ValueError):
                 update.node_entry(['/tmp/node',str(entry)],Path('/tmp/node'))
+
+    def test_archive_copy_rejects_fifo_symlink_empty_and_oversize(self):
+        import os
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            archive=root/'regular';archive.write_bytes(b'archive')
+            update.copy_archive(archive,root/'copy')
+            self.assertEqual((root/'copy').read_bytes(),b'archive')
+            empty=root/'empty';empty.touch()
+            with self.assertRaises(ValueError): update.copy_archive(empty,root/'empty-copy')
+            link=root/'link';link.symlink_to(archive)
+            with self.assertRaises(OSError): update.copy_archive(link,root/'link-copy')
+            fifo=root/'fifo';os.mkfifo(fifo)
+            with self.assertRaises(ValueError): update.copy_archive(fifo,root/'fifo-copy')
+            with patch.object(update,'LIMIT',3):
+                with self.assertRaises(ValueError): update.copy_archive(archive,root/'oversize-copy')
+            for name in ('empty-copy','link-copy','fifo-copy','oversize-copy'):
+                self.assertFalse((root/name).exists())
+
+    def test_manifest_size_and_types_rejected(self):
+        for manifest in ([],dict(format=True,architecture='linux-x86_64',revision='a'*40,version='1.0.1'),dict(format=2,architecture='linux-x86_64',revision=1,version='1.0.1'),dict(format=2,architecture='linux-x86_64',revision='a'*40,version='1'*5000)):
+            with self.subTest(manifest_type=type(manifest)),tempfile.TemporaryDirectory() as d:
+                root=Path(d);dest=root/'dest';dest.mkdir();archive=root/'bundle.tar.gz'
+                with tarfile.open(archive,'w:gz') as tar:
+                    for name,data in [('manifest.json',json.dumps(manifest).encode()),('bin/centipede-server',b'binary'),('bin/server.mjs',b'node'),('web/index.html',b'index')]:
+                        m=tarfile.TarInfo(name);m.size=len(data);tar.addfile(m,io.BytesIO(data))
+                with self.assertRaises(ValueError): update.extract(archive,dest)
+
+    def test_health_redirect_not_followed(self):
+        self.assertIsNone(update.NoHealthRedirect().redirect_request(None,None,302,'Found',{},'http://other.invalid/'))
