@@ -223,7 +223,10 @@ def send_report(repo,number,report,api=gh_api,receipt_directory=None):
     if receipt_directory is None:
         receipt_directory=Path.home()/'.local/share/centipede/probe-receipts'
     reserve_probe(nonce,receipt_directory)
-    reply=api('POST',path+'/comments',{'body':body})
+    try:
+        reply=api('POST',path+'/comments',{'body':body})
+    except Exception as error:
+        raise RuntimeError('Publication outcome uncertain; inspect the private issue and request a fresh probe') from error
     if type(reply.get('id')) is not int or reply.get('body')!=body:
         raise RuntimeError('Publication outcome uncertain; inspect the issue before retrying')
     # This is a diagnostic echo, not a commissioned worker execution receipt.
@@ -283,7 +286,10 @@ class SystemCenter:
 
     def background(self,kind,action):
         try: self.results.put((kind,action()))
-        except Exception: self.results.put(('error','Operation failed or timed out; no success assumed.'))
+        except Exception:
+            message = ('Diagnostic not confirmed. Inspect the destination issue before requesting a fresh probe; do not retry blindly.'
+                       if kind=='sent' else 'Operation failed or timed out; no success assumed.')
+            self.results.put(('error',message))
 
     def poll(self):
         while not self.results.empty():
@@ -314,7 +320,10 @@ class SystemCenter:
         if not repo: return
         number=simpledialog.askinteger('Probe issue','Read-only connection probe issue number:',minvalue=1,parent=self.root)
         if not number: return
-        if not messagebox.askyesno('Send diagnostic snapshot','Send the displayed snapshot, including device username, network address and container names, to this verified private repository? No credentials are included.',parent=self.root): return
+        if not REPO.fullmatch(repo) or repo.split('/')[1] in ('.','..') or not 1<=number<=10**9:
+            self.status.set('Invalid repository or issue number. Nothing sent.')
+            return
+        if not messagebox.askyesno('Send diagnostic snapshot',f'Send the displayed snapshot, including device username, network address and container names, to {repo} issue #{number}? The destination will be checked for private owner access before sending. Inspect the snapshot for sensitive information.',parent=self.root): return
         report=self.report
         self.busy=True
         self.published=True
