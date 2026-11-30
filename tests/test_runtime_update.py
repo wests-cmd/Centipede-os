@@ -1,0 +1,32 @@
+import importlib.util
+import io
+import json
+from pathlib import Path
+import tarfile
+import tempfile
+import unittest
+spec=importlib.util.spec_from_file_location('update',Path(__file__).resolve().parents[1]/'scripts/runtime-update.py')
+update=importlib.util.module_from_spec(spec);spec.loader.exec_module(update)
+class RuntimeArchiveTests(unittest.TestCase):
+    def fixture(self, root, extra=()):
+        archive=root/'bundle.tar.gz'
+        with tarfile.open(archive,'w:gz') as t:
+            for name,data in [('manifest.json',json.dumps(dict(format=1,architecture='linux-x86_64',revision='a'*40,version='1.0.1')).encode()),('bin/centipede-server',b'binary'),('web/index.html',b'index'),*extra]:
+                m=tarfile.TarInfo(name);m.size=len(data);t.addfile(m,io.BytesIO(data))
+        return archive
+    def test_exact_layout(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);dest=root/'dest';dest.mkdir()
+            self.assertEqual(update.extract(self.fixture(root),dest)['revision'],'a'*40)
+            self.assertEqual((dest/'web/index.html').read_bytes(),b'index')
+    def test_reject_path_escape_duplicate_and_unexpected(self):
+        for path in ('../escape','/etc/escape','web/../escape','bin/other','web/index.html','etc/config'):
+            with self.subTest(path=path),tempfile.TemporaryDirectory() as d:
+                root=Path(d);dest=root/'dest';dest.mkdir()
+                with self.assertRaises(ValueError): update.extract(self.fixture(root,[(path,b'x')]),dest)
+    def test_reject_links(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);dest=root/'dest';dest.mkdir();archive=root/'link.tar.gz'
+            with tarfile.open(archive,'w:gz') as t:
+                m=tarfile.TarInfo('web/link');m.type=tarfile.SYMTYPE;m.linkname='/etc';t.addfile(m)
+            with self.assertRaises(ValueError): update.extract(archive,dest)
