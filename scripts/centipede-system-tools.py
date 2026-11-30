@@ -192,11 +192,37 @@ def verify_probe(repo,number,api=gh_api):
     return path,q['nonce']
 
 
-def send_report(repo,number,report,api=gh_api):
+def reserve_probe(nonce, directory):
+    # Durable, per-user, fail-closed reservation BEFORE any POST. A crash or
+    # uncertain response requires manual reconciliation and a fresh probe.
+    directory=Path(directory)
+    directory.mkdir(mode=0o700,parents=True,exist_ok=True)
+    fd=os.open(directory,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        info=os.fstat(fd)
+        if info.st_uid!=os.getuid() or info.st_mode&0o077:
+            raise PermissionError('Probe receipt directory must be private')
+        try:
+            marker=os.open(nonce,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=fd)
+        except FileExistsError as e:
+            raise RuntimeError('Probe already attempted; inspect the private issue and request a fresh probe') from e
+        try:
+            os.fsync(marker)
+        finally:
+            os.close(marker)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def send_report(repo,number,report,api=gh_api,receipt_directory=None):
     path,nonce=verify_probe(repo,number,api)
     body='CENTIPEDE-DIAGNOSTIC/v1 '+nonce+'\n'+json.dumps(report,sort_keys=True)
     if len(body.encode())>60000:
         raise ValueError('Report exceeds size limit; save it locally instead')
+    if receipt_directory is None:
+        receipt_directory=Path.home()/'.local/share/centipede/probe-receipts'
+    reserve_probe(nonce,receipt_directory)
     reply=api('POST',path+'/comments',{'body':body})
     if type(reply.get('id')) is not int or reply.get('body')!=body:
         raise RuntimeError('Publication outcome uncertain; inspect the issue before retrying')
