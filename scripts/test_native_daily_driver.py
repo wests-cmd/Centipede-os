@@ -59,9 +59,32 @@ class DailyDriver(unittest.TestCase):
             self.assertIsNone(window_for("thunar"))
             dialog=prompt()
             focus(dialog)
-            # Explicit affirmative choice; the dialog defaults to Cancel.
-            command("xdotool","key","Shift+Tab")
-            command("xdotool","key","space")
+            # Resolve the actual named button, then send a mouse click in the
+            # isolated X display. Do not guess GTK tab order or screen coordinates.
+            import pyatspi
+            def open_button():
+                try:
+                    desktop=pyatspi.Registry.getDesktop(0)
+                    pending=[(desktop,False,0)]
+                    visited=0
+                    while pending and visited<512:
+                        node,in_prompt,depth=pending.pop()
+                        visited+=1
+                        if node is None or depth>12:continue
+                        in_prompt=in_prompt or node.name=="Centipede local application"
+                        if in_prompt and node.getRole()==pyatspi.ROLE_PUSH_BUTTON and node.name=="Open":
+                            state=node.getState()
+                            if state.contains(pyatspi.STATE_SHOWING) and state.contains(pyatspi.STATE_ENABLED):
+                                box=node.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                                if box.width>0 and box.height>0:
+                                    return (box.x+box.width//2,box.y+box.height//2)
+                        pending.extend((child,in_prompt,depth+1) for child in node)
+                except (RuntimeError,AttributeError,LookupError):
+                    return None
+                return None
+            x,y=wait_for(open_button,"visible enabled Open button through AT-SPI")
+            focus(dialog)
+            command("xdotool","mousemove",str(x),str(y),"click","1")
             wait_for(lambda:not window_for("zenity","Centipede local application"),"accepted consent")
             files=wait_for(lambda:window_for("thunar"),"actual local file manager after consent")
             self.assertTrue(files)
