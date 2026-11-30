@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendBoundedOutput, cgroupAvailableBytes } from '../../src/server/localInferenceBounds';
+import { appendBoundedOutput, cgroupAvailableBytes, parseProcessRssKiB } from '../../src/server/localInferenceBounds';
 
 describe('bounded local inference', () => {
   it('does not treat host memory as a container allocation', () => {
@@ -15,6 +15,14 @@ describe('bounded local inference', () => {
     }
     expect(cgroupAvailableBytes(null, 'max', '')).toBeNull();
     expect(cgroupAvailableBytes(Infinity, 'max', '')).toBeNull();
+  });
+  it('requires exactly one finite positive child RSS measurement', () => {
+    expect(parseProcessRssKiB('Name: llama\nVmRSS:\t12345 kB\n')).toBe(12345);
+    for (const status of ['', 'Name: llama', 'VmRSS: 0 kB', 'VmRSS: -1 kB',
+      'VmRSS: 9007199254740992 kB', 'VmRSS: 1 kB\nVmRSS: 2 kB',
+      'VmRSS: 1 kB\nVmRSS: invalid']) {
+      expect(parseProcessRssKiB(status)).toBeNull();
+    }
   });
   it('never allocates beyond the response cap', () => {
     expect(appendBoundedOutput(Buffer.from('ab'), Buffer.from('cd'), 4)?.toString()).toBe('abcd');

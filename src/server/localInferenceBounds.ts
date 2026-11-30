@@ -13,3 +13,13 @@ export function appendBoundedOutput(previous: Buffer, chunk: Buffer, maximum: nu
   if (previous.length > maximum || chunk.length > maximum - previous.length) return null;
   return Buffer.concat([previous, chunk]);
 }
+
+export function parseProcessRssKiB(status: string): number | null {
+  if (typeof status !== 'string') return null;
+  const rows = status.split(/\r?\n/).filter(line => line.startsWith('VmRSS:'));
+  if (rows.length !== 1) return null;
+  const match = /^VmRSS:\s*(\d+)\s+kB$/.exec(rows[0]);
+  if (!match) return null;
+  const value = Number(match[1]);
+  return Number.isSafeInteger(value) && value > 0 ? value : null;
+}

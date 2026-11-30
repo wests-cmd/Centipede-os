@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import type { ApiRequest, ApiResponse } from './routes';
-import { cgroupAvailableBytes, appendBoundedOutput } from './localInferenceBounds';
+import { cgroupAvailableBytes, appendBoundedOutput, parseProcessRssKiB } from './localInferenceBounds';
 
 const PREFIX = '/api/v1/local-ai';
 const MIN_AVAILABLE_BYTES = 1536 * 1024 * 1024;
@@ -198,11 +198,13 @@ async function runModel(verified: Verified, prompt: string): Promise<{ text: str
     let output: Buffer = Buffer.alloc(0);
     let stderrLength = 0;
     let maxRss = 0;
+    let rssSamples = 0;
     let failure = '';
     let monitoring = false;
+    let finished = false;
     let killer: ReturnType<typeof setTimeout> | null = null;
     const abort = (reason: string) => {
-      if (failure) return;
+      if (failure || finished || child.exitCode !== null || child.signalCode !== null) return;
       failure = reason;
       try { if (child.pid) process.kill(-child.pid, 'SIGTERM'); } catch { /* already stopped */ }
       killer = setTimeout(() => {
@@ -213,23 +215,33 @@ async function runModel(verified: Verified, prompt: string): Promise<{ text: str
     try {
       await new Promise<void>((done, fail) => {
         const timeout = setTimeout(() => abort('Offline AI exceeded the 90-second generation limit.'), TIMEOUT_MS);
-        const monitor = setInterval(() => {
-          if (monitoring || !child.pid) return;
+        const sampleRss = () => {
+          if (monitoring || finished || !child.pid || child.exitCode !== null || child.signalCode !== null) return;
           monitoring = true;
           void (async () => {
             const available = await availableRam();
-            if (available === null || available < RESERVE_BYTES)
+            if (finished || child.exitCode !== null || child.signalCode !== null) return;
+            if (available === null || available < RESERVE_BYTES) {
               abort('The OS is below its 512 MiB available-RAM safety floor.');
-            const childStatus = await readFile('/proc/' + child.pid + '/status', 'utf8').catch(() => '');
-            const rss = childStatus.match(/^VmRSS:\s*(\d+)\s+kB$/m);
-            if (rss) {
-              maxRss = Math.max(maxRss, Number(rss[1]));
-              if (maxRss > Math.min(RSS_MAX_KIB, Math.floor(verified.maxRssKiB * 1.25 + 65536)))
-                abort('Local inference exceeded the measured RSS limit.');
+              return;
             }
+            const childStatus = await readFile('/proc/' + child.pid + '/status', 'utf8').catch(() => null);
+            if (finished || child.exitCode !== null || child.signalCode !== null) return;
+            const rss = childStatus === null ? null : parseProcessRssKiB(childStatus);
+            if (rss === null) {
+              abort('Could not verify local model memory use.');
+              return;
+            }
+            rssSamples += 1;
+            maxRss = Math.max(maxRss, rss);
+            if (maxRss > Math.min(RSS_MAX_KIB, Math.floor(verified.maxRssKiB * 1.25 + 65536)))
+              abort('Local inference exceeded the measured RSS limit.');
           })().catch(() => abort('Could not monitor available memory.')).finally(() => { monitoring = false; });
-        }, 350);
+        };
+        const monitor = setInterval(sampleRss, 350);
         const finish = (error?: Error) => {
+          if (finished) return;
+          finished = true;
           clearTimeout(timeout);
           clearInterval(monitor);
           if (error) fail(error); else done();
@@ -248,8 +260,12 @@ async function runModel(verified: Verified, prompt: string): Promise<{ text: str
         child.once('close', code => {
           if (failure) finish(new Error(failure));
           else if (code !== 0 || !output.toString('utf8').trim()) finish(new Error('Local model did not return a complete answer.'));
+          else if (rssSamples === 0) finish(new Error('Could not verify local model memory use.'));
           else finish();
         });
+        // Sample immediately as well as periodically; a short-lived child must
+        // not report success with an invented zero-RSS measurement.
+        sampleRss();
       });
       return { text: output.toString('utf8').trim(), durationMs: Date.now() - start, observedRssKiB: maxRss };
     } finally {
