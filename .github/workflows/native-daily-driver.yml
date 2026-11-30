@@ -5,12 +5,14 @@ on:
     paths:
       - 'packaging/live-build/**'
       - 'scripts/test_native_daily_driver.py'
+      - 'scripts/centipede-app-launch.py'
       - '.github/workflows/native-daily-driver.yml'
   push:
     branches: [main]
     paths:
       - 'packaging/live-build/**'
       - 'scripts/test_native_daily_driver.py'
+      - 'scripts/centipede-app-launch.py'
       - '.github/workflows/native-daily-driver.yml'
   workflow_dispatch:
 permissions:
@@ -23,14 +25,23 @@ jobs:
       - uses: actions/checkout@v4.2.2
       - name: Build disposable signed Debian package fixture
         run: |
-          docker build -t centipede-native-daily-driver - <<'DOCKER'
+          fixture=$(mktemp -d)
+          cp scripts/centipede-app-launch.py "$fixture/centipede-app-launch"
+          cp packaging/live-build/config/includes.chroot/usr/share/applications/centipede-app-launch.desktop "$fixture/"
+          cp packaging/live-build/config/includes.chroot/etc/xdg/mimeapps.list "$fixture/"
+          docker build -t centipede-native-daily-driver -f - "$fixture" <<'DOCKER'
           FROM debian:bookworm-slim
-          RUN apt-get update && apt-get install -y --no-install-recommends python3 xfwm4 xfce4-terminal thunar xfce4-settings xfconf dbus-x11 xvfb xauth xdotool wmctrl x11-utils fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+          RUN apt-get update && apt-get install -y --no-install-recommends python3 xfwm4 xfce4-terminal thunar xfce4-settings xfconf dbus-x11 xvfb xauth xdotool wmctrl x11-utils fonts-dejavu-core zenity libglib2.0-bin desktop-file-utils xdg-utils && rm -rf /var/lib/apt/lists/*
+          COPY centipede-app-launch /usr/local/bin/centipede-app-launch
+          COPY centipede-app-launch.desktop /usr/share/applications/centipede-app-launch.desktop
+          COPY mimeapps.list /etc/xdg/mimeapps.list
+          RUN chmod 0755 /usr/local/bin/centipede-app-launch && update-desktop-database /usr/share/applications
           RUN useradd --create-home --uid 10001 tester
           USER tester
           ENV HOME=/home/tester LC_ALL=C.UTF-8 CENTIPEDE_NATIVE_FIXTURE=1
           WORKDIR /home/tester
           DOCKER
+          rm -rf "$fixture"
       - name: Exercise real native apps without networking or assistant
         run: |
           docker run --rm --network none --memory 768m --cpus 2 --pids-limit 256 \

@@ -110,11 +110,31 @@ test('background settings show actual distinct still renderings and local app sh
   const section=page.getByRole('region',{name:'Home screen visual'});
   const canvases=section.locator('canvas');
   await expect(canvases).toHaveCount(4);
-  await expect.poll(async()=>new Set(await canvases.evaluateAll(nodes=>nodes.map(n=>(n as HTMLCanvasElement).toDataURL()))).size).toBe(4);
-  const dragon=section.getByRole('button',{name:/Neon Dragon/}).locator('canvas');
-  await dragon.scrollIntoViewIfNeeded();
-  const before=await dragon.evaluate((c:HTMLCanvasElement)=>c.toDataURL());
+  // Check decoded pixels, not PNG encoder output. All thumbnails must have
+  // actual colored content, a fixed backing size, and distinct scene hashes.
+  const readFrames=()=>canvases.evaluateAll(nodes=>nodes.map(node=>{
+    const c=node as HTMLCanvasElement;
+    const pixels=c.getContext('2d')!.getImageData(0,0,c.width,c.height).data;
+    let hash=2166136261, colored=0;
+    for(let i=0;i<pixels.length;i+=4){
+      hash=Math.imul(hash^pixels[i],16777619);
+      hash=Math.imul(hash^pixels[i+1],16777619);
+      hash=Math.imul(hash^pixels[i+2],16777619);
+      if(Math.max(pixels[i],pixels[i+1],pixels[i+2])>40)colored++;
+    }
+    return {width:c.width,height:c.height,hash:hash>>>0,colored};
+  }));
+  await expect.poll(async()=>{
+    const frames=await readFrames();
+    return frames.length===4 && frames.every(f=>f.width===320&&f.height===180&&f.colored>100)&&new Set(frames.map(f=>f.hash)).size===4;
+  }).toBe(true);
+  const before=await readFrames();
+  await section.getByRole('button',{name:/Neon Dragon/}).scrollIntoViewIfNeeded();
   await page.waitForTimeout(350);
-  expect(await dragon.evaluate((c:HTMLCanvasElement)=>c.toDataURL())).toBe(before);
+  expect(await readFrames()).toEqual(before);
+  await page.setViewportSize({width:390,height:844});
+  await section.getByRole('button',{name:/Abstract Orb/}).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(350);
+  expect(await readFrames()).toEqual(before);
   await expect(section.getByText('No custom background saved')).toBeVisible();
 });

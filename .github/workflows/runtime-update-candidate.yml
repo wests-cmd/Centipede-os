@@ -5,6 +5,8 @@ on:
       - 'src/**'
       - 'scripts/runtime-update.py'
       - 'tests/test_runtime_update.py'
+      - 'tests/test_runtime_release_package.py'
+      - 'scripts/prepare-runtime-release.py'
       - 'tests/runtime-ui/**'
       - 'playwright.runtime.config.ts'
       - '.github/workflows/runtime-update-candidate.yml'
@@ -28,6 +30,7 @@ jobs:
       - run: bun x tsc --noEmit
       - run: bun test tests/unit/kingdom_owner_actions.test.ts tests/unit/kingdom_proxy.test.ts tests/unit/mobile_owner_pairing.test.ts
       - run: python3 -m unittest discover -s tests -p test_runtime_update.py
+      - run: python3 -m unittest discover -s tests -p test_runtime_release_package.py -v
       - run: bun run build
       - name: Build paired runtime and web artifact
         run: |
@@ -41,6 +44,13 @@ jobs:
           tar -czf centipede-runtime.tar.gz -C bundle bin web manifest.json
           sha256sum centipede-runtime.tar.gz > centipede-runtime.sha256
           cat centipede-runtime.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify actual packed release archive provenance
+        run: |
+          mkdir -p release/platforms/centipede-reviewed-runtime-candidate
+          cp centipede-runtime.tar.gz centipede-runtime.sha256 release/platforms/centipede-reviewed-runtime-candidate/
+          python3 scripts/prepare-runtime-release.py
+          cd release/runtime
+          sha256sum -c runtime-SHA256SUMS
       - name: Verify actual approval buttons through packaged Node server
         run: |
           bun x playwright install --with-deps chromium

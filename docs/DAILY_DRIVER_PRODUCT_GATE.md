@@ -23,3 +23,5 @@ Use existing XFCE and Debian packages rather than custom replicas. The new small
 
 ## Release gate
 Every advertised action must execute, report a real outcome or clearly explain why unavailable; no placebo controls. Test local URI registration and real native launch, malicious URI/declined consent, remote browser distinction, scene still-frame correctness, saved media, live ISO boot, mouse-only controls, hardware and offline recovery. Source/fixture tests are not physical proof. Track remaining installation, host update, device, print/scan, backup/restore and daily-use hardware gates before calling this a daily driver.
+
+Regression coverage: fixed 320×180 procedural thumbnails with distinct nonblank pixel hashes unchanged after scroll and mobile resize; actual installed URI handler registration in a network-isolated Debian/XFCE fixture, reject and accept a real Zenity prompt, observe Thunar window and reject malformed URI; real runtime packaging digest, source identity, architecture, version and duplicate-output tests. Physical DT1 remains a separate gate.

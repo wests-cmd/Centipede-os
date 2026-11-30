@@ -32,6 +32,44 @@ def window_for(class_fragment, title_fragment=None):
     return None
 
 class DailyDriver(unittest.TestCase):
+    def test_registered_local_app_handler_requires_real_consent(self):
+        self.assertNotEqual(os.geteuid(), 0)
+        self.assertEqual(os.environ.get("CENTIPEDE_NATIVE_FIXTURE"), "1")
+        wm=subprocess.Popen(["xfwm4","--compositor=off"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        try:
+            wait_for(lambda: "window id #" in command("xprop","-root","_NET_SUPPORTING_WM_CHECK"),"window manager")
+            self.assertIn("centipede-app-launch.desktop",command("gio","mime","x-scheme-handler/centipede-app"))
+            uri="centipede-app://open/files"
+            def prompt():
+                command("gio","open",uri)
+                return wait_for(lambda: window_for("zenity","Centipede local application"),"local consent dialog")
+            def focus(window):
+                command("wmctrl","-ia",window)
+                wait_for(lambda:int(command("xdotool","getactivewindow"))==int(window,16),"consent focus")
+            dialog=prompt()
+            focus(dialog)
+            command("xdotool","key","Escape")
+            wait_for(lambda:not window_for("zenity","Centipede local application"),"dismissed consent")
+            # Allow enough time for a denied request to reveal an unexpected launch.
+            time.sleep(.75)
+            self.assertIsNone(window_for("thunar"))
+            dialog=prompt()
+            focus(dialog)
+            command("xdotool","key","Return")
+            wait_for(lambda:not window_for("zenity","Centipede local application"),"accepted consent")
+            files=wait_for(lambda:window_for("thunar"),"actual local file manager after consent")
+            self.assertTrue(files)
+            command("wmctrl","-ic",files)
+            wait_for(lambda:not window_for("thunar"),"closed local file manager")
+            invalid=subprocess.run(["/usr/local/bin/centipede-app-launch","centipede-app://open/terminal?cmd=id"],timeout=5,check=False,capture_output=True)
+            self.assertEqual(invalid.returncode,2)
+            self.assertIsNone(window_for("xfce4-terminal"))
+        finally:
+            wm.terminate()
+            try:wm.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                wm.kill();wm.wait(timeout=3)
+
     def test_real_terminal_files_and_settings_without_assistant(self):
         self.assertNotEqual(os.geteuid(), 0)
         self.assertTrue(os.environ.get("DISPLAY"))

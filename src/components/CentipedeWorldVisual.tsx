@@ -332,7 +332,7 @@ export const CentipedeWorldVisual: React.FC<CentipedeWorldVisualProps> = ({
 
     const render = (time: number) => {
       if (disposed) return;
-      if (!visible || document.hidden) {
+      if (!preview && (!visible || document.hidden)) {
         frame = 0;
         return;
       }
@@ -367,6 +367,18 @@ export const CentipedeWorldVisual: React.FC<CentipedeWorldVisualProps> = ({
         frame = requestAnimationFrame(render);
       }
     };
+
+    // A thumbnail is a fixed-resolution, deterministic still. Layout, scrolling,
+    // visibility and device pixel ratio must not change it or schedule frames.
+    if (preview) {
+      width = 320;
+      height = 180;
+      canvas.width = width;
+      canvas.height = height;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      render(0);
+      return () => { disposed = true; };
+    }
 
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
