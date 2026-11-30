@@ -70,6 +70,7 @@ import socket, sys, time
 s=socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.settimeout(5); s.connect(sys.argv[1]); time.sleep(.3); s.recv(4096); s.sendall(("screendump " + sys.argv[2] + "\r\n").encode()); time.sleep(1); s.close()
 PY
     [[ -s "$SCREEN" ]] || { echo 'QEMU did not capture its booted desktop.' >&2; exit 1; }
+    grep -Fq 'CENTIPEDE_NATIVE_SESSION_READY:' "$SERIAL" || { echo 'Native XFCE session evidence missing.' >&2; exit 1; }
     if [[ "$PROFILE" == safe ]]; then
       grep -Fq 'CENTIPEDE_SAFE_GRAPHICS_ENABLED: nomodeset is active' "$SERIAL" || { echo 'Safe Graphics boot did not activate nomodeset.' >&2; exit 1; }
     else
