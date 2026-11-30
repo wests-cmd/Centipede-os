@@ -30,10 +30,12 @@ jobs:
           cp -a dist/. bundle/web/
           bun build --compile --target=bun-linux-x64-baseline src/server/production.ts --outfile bundle/bin/centipede-server
           python3 scripts/smoke-packaged-server.py --binary bundle/bin/centipede-server --web-root bundle/web
-          python3 -c 'import json,subprocess; print(json.dumps(dict(format=1,architecture="linux-x86_64",revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),version=json.load(open("package.json"))["version"])))' > bundle/manifest.json
+          bun build --target=node src/server/production.ts --outfile bundle/bin/server.mjs
+          python3 scripts/smoke-packaged-server.py --node --binary bundle/bin/server.mjs --web-root bundle/web
+          python3 -c 'import json,subprocess; print(json.dumps(dict(format=2,architecture="linux-x86_64",revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),version=json.load(open("package.json"))["version"])))' > bundle/manifest.json
           tar -czf centipede-runtime.tar.gz -C bundle bin web manifest.json
           sha256sum centipede-runtime.tar.gz > centipede-runtime.sha256
-          cat centipede-runtime.sha256 >> "$GITHUB_STEP_SUMMARY"
+          cat centipede-runtime.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: centipede-reviewed-runtime-candidate

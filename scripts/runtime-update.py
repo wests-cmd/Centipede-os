@@ -59,7 +59,7 @@ def extract(archive, dest):
                     or p.parts[0] not in {'web','bin','manifest.json'} or m.name in seen
                     or not (m.isfile() or m.isdir()) or len(seen) >= 20000
                     or (p.parts[0] == 'manifest.json' and (len(p.parts) != 1 or not m.isfile()))
-                    or (p.parts[0] == 'bin' and m.name not in {'bin','bin/centipede-server'})):
+                    or (p.parts[0] == 'bin' and m.name not in {'bin','bin/centipede-server','bin/server.mjs'})):
                 raise ValueError('Unsafe or unexpected archive member')
             seen.add(m.name)
             total += m.size
@@ -74,19 +74,41 @@ def extract(archive, dest):
                 target.chmod(0o755 if m.name == 'bin/centipede-server' else 0o644)
     manifest = json.loads((dest/'manifest.json').read_text())
     if (set(manifest) != {'revision','version','architecture','format'}
-            or manifest['format'] != 1 or manifest['architecture'] != 'linux-x86_64'
+            or manifest['format'] not in (1,2) or manifest['architecture'] != 'linux-x86_64'
             or not REV.fullmatch(manifest['revision']) or not VERSION.fullmatch(manifest['version'])
-            or not (dest/'web/index.html').is_file() or not (dest/'bin/centipede-server').is_file()):
+            or not (dest/'web/index.html').is_file() or not (dest/'bin/centipede-server').is_file()
+            or (manifest['format']==2 and not (dest/'bin/server.mjs').is_file())):
         raise ValueError('Missing or invalid runtime manifest')
     return manifest
 
-def service_health(binary, web, version=None):
+def node_entry(argv, exe):
+    # Only a standard installed Node binary and exact Centipede release entry.
+    if exe not in {Path('/usr/bin/node'),Path('/usr/local/bin/node'),Path('/usr/bin/nodejs')}:
+        raise ValueError('Unsupported legacy Node executable')
+    if len(argv)!=2 or not Path(argv[1]).is_absolute():
+        raise ValueError('Unsupported legacy Node invocation')
+    entry=Path(argv[1]).resolve(strict=True)
+    if not (entry.is_relative_to(ROOT/'releases') or entry.is_relative_to(STORE)) or entry.suffix not in {'.mjs','.js','.cjs'}:
+        raise ValueError('Unrecognized legacy runtime entry')
+    st=entry.stat()
+    if st.st_uid!=0 or st.st_mode&0o022: raise ValueError('Unsafe legacy entry ownership')
+    return entry
+
+def live_process():
+    pid=int(cmd('systemctl','show',SERVICE,'-p','MainPID','--value'))
+    if pid<=0: raise ValueError('No live Centipede service')
+    proc=Path('/proc',str(pid))
+    exe=(proc/'exe').resolve(strict=True)
+    argv=[a.decode() for a in (proc/'cmdline').read_bytes().split(b'\0') if a]
+    return exe,argv
+
+def service_health(binary, web, version=None, entry=None):
     deadline = time.monotonic()+30
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     while time.monotonic()<deadline:
         try:
-            pid = int(cmd('systemctl','show',SERVICE,'-p','MainPID','--value'))
-            if pid<=0 or Path('/proc',str(pid),'exe').resolve(strict=True) != binary: raise ValueError('Wrong runtime')
+            exe,argv=live_process()
+            if exe != binary.resolve(strict=True) or (entry and node_entry(argv,exe)!=entry.resolve(strict=True)): raise ValueError('Wrong runtime')
             with opener.open('http://127.0.0.1:3000/api/v1/health', timeout=2) as r:
                 health = json.loads(r.read(65536))
             with opener.open('http://127.0.0.1:3000/', timeout=2) as r:
@@ -107,7 +129,7 @@ def restore(state):
     if old is None: DROP.unlink(missing_ok=True)
     else: atomic(DROP,old.encode())
     restart()
-    service_health(Path(state['binary']),Path(state['web']))
+    service_health(Path(state['binary']),Path(state['web']),entry=Path(state['entry']) if state.get('entry') else None)
     STATE.unlink()
     print('Previous runtime restored and verified')
 
@@ -134,13 +156,23 @@ def main():
         if cmd('systemctl','is-active',SERVICE) != 'active':
             raise SystemExit('HOLD: installed service is not active')
         previous = DROP.read_text() if DROP.exists() else None
-        binary, web = ROOT/'bin/centipede-server', ROOT/'web'
+        exe,argv=live_process()
+        web=(ROOT/'web').resolve(strict=True)
+        entry=None
         if previous is not None:
-            match = re.fullmatch(r'\[Service\]\nExecStart=\nExecStart=(/opt/centipede/runtime-releases/[a-f0-9]{64}/bin/centipede-server)\nEnvironment=CENTIPEDE_WEB_ROOT=(/opt/centipede/runtime-releases/[a-f0-9]{64}/web)\n',previous)
+            match=re.fullmatch(r'\[Service\]\nExecStart=\nExecStart=(/[^\n]+)\nEnvironment=CENTIPEDE_WEB_ROOT=(/opt/centipede/runtime-releases/[a-f0-9]{64}/web)\n',previous)
             if not match: raise ValueError('Unknown existing update override')
-            binary, web = map(Path,match.groups())
-            if binary.parent.parent != web.parent: raise ValueError('Mismatched installed paths')
-        service_health(binary,web)
+            web=Path(match[2]).resolve(strict=True)
+            if not web.is_relative_to(STORE): raise ValueError('Unsafe staged web root')
+        if exe== (ROOT/'bin/centipede-server').resolve() or (exe.is_relative_to(STORE) and exe.name=='centipede-server'):
+            binary=exe
+        else:
+            entry=node_entry(argv,exe)
+            binary=exe
+            if not web.is_relative_to(ROOT/'releases') and not web.is_relative_to(STORE): raise ValueError('Unrecognized legacy web root')
+            if entry.parent.parent != web.parent and entry.parent != web.parent: raise ValueError('Legacy entry and web root do not share a release')
+            if int(cmd(str(binary),'--version').lstrip('v').split('.')[0])<18: raise ValueError('Node 18 or newer required')
+        service_health(binary,web,entry=entry)
         target=STORE/a.sha256
         if target.exists(): raise ValueError('Release already staged; no automatic replay')
         with tempfile.TemporaryDirectory(dir=STORE) as tmp:
@@ -158,15 +190,19 @@ def main():
                 if hashlib.file_digest(f,'sha256').hexdigest()!=a.sha256: raise ValueError('Archive hash mismatch')
             manifest=extract(copy,stage)
             if manifest['revision']!=a.revision: raise ValueError('Source revision mismatch')
+            if entry and manifest['format']!=2: raise ValueError('Legacy Node host requires a Node-compatible package')
             os.rename(stage,target)
         # Persist previous runtime before activating. A process/power interruption is
         # explicitly recoverable; never automatically replay an unknown activation.
-        atomic(STATE,json.dumps({'previous':previous,'binary':str(binary),'web':str(web)}).encode())
+        atomic(STATE,json.dumps({'previous':previous,'binary':str(binary),'web':str(web),'entry':str(entry) if entry else None}).encode())
         try:
-            atomic(DROP,('[Service]\nExecStart=\nExecStart='+str(target/'bin/centipede-server')+
+            new_entry=target/'bin/server.mjs' if entry else None
+            new_binary=binary if entry else target/'bin/centipede-server'
+            invocation=str(new_binary)+(' '+str(new_entry) if new_entry else '')
+            atomic(DROP,('[Service]\nExecStart=\nExecStart='+invocation+
                 '\nEnvironment=CENTIPEDE_WEB_ROOT='+str(target/'web')+'\n').encode())
             restart()
-            service_health(target/'bin/centipede-server',target/'web',manifest['version'])
+            service_health(new_binary,target/'web',manifest['version'],entry=new_entry)
         except BaseException:
             restore(json.loads(STATE.read_text()))
             raise
