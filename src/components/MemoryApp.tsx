@@ -35,13 +35,15 @@ export const MemoryApp: React.FC<{adapter?: KingdomAdapter}> = ({adapter = kingd
   const [memories, setMemories] = useState<MemoryEntry[]>(memoryStore.getMemories());
   const [filterScope, setFilterScope] = useState<string>('ALL');
   const [newContent, setNewContent] = useState<string>('');
+  const [noteError, setNoteError] = useState('');
   const [selectedTrust, setSelectedTrust] = useState<TrustLevel>('USER_CONFIRMED');
 
   const handleAddMemory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newContent.trim()) return;
 
-    await memoryStore.recordMemory({
+    setNoteError('');
+    try { await memoryStore.recordMemory({
       type: 'SEMANTIC',
       content: newContent,
       trustLevel: selectedTrust,
@@ -49,9 +51,9 @@ export const MemoryApp: React.FC<{adapter?: KingdomAdapter}> = ({adapter = kingd
       provenance: { source: 'USER_INPUT', sourceId: 'memory_app', timestamp: Date.now() },
       confidence: 1.0,
     });
-
     setNewContent('');
     setMemories(memoryStore.getMemories());
+    } catch (err) { setNoteError(err instanceof Error ? err.message : 'Local note could not be recorded.'); }
   };
 
   const handleDelete = (memoryId: string) => {
@@ -129,10 +131,11 @@ export const MemoryApp: React.FC<{adapter?: KingdomAdapter}> = ({adapter = kingd
               </li>
             ))}</ul>)}
       </section>
-      <p className="text-xs text-slate-400">Local notes below are retained in this browser's process and are not a durable backup. Local deletion does not delete a Kingdom memory record. An optional Kingdom write attempt is not proof of synchronization.</p>
+      <p className="text-xs text-slate-400">Local notes below are retained in this browser's process and are not a durable backup. Local deletion does not delete a Kingdom memory record. Local notes are never sent automatically to Kingdom.</p>
       {/* Record Memory Form */}
       <form onSubmit={handleAddMemory} className="bg-slate-900/60 border border-slate-800 p-4 rounded-2xl space-y-3">
         <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">Record local session note</div>
+        {noteError && <p role="alert" className="text-red-300 text-sm">{noteError}</p>}
         <div className="flex gap-3">
           <input
             type="text"

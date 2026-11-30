@@ -4,6 +4,8 @@ import importlib.util
 import pathlib
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 SOURCE = pathlib.Path(__file__).with_name("physical-acceptance.py")
 SPEC = importlib.util.spec_from_file_location("centipede_physical_acceptance", SOURCE)
@@ -47,6 +49,22 @@ class PhysicalAcceptanceTests(unittest.TestCase):
         result = {"checks": {}}
         mod.record(result, "localApiHealth", False, "Not available.")
         self.assertEqual(result["checks"]["localApiHealth"]["result"], "NO")
+
+
+    def test_native_window_manager_requires_valid_display_identity(self):
+        root = "_NET_SUPPORTING_WM_CHECK(WINDOW): window id # 0x200001"
+        name = '_NET_WM_NAME(UTF8_STRING) = "Xfwm4"'
+        def reply(s):
+            return SimpleNamespace(returncode=0, stdout=s)
+        with patch.dict(mod.os.environ, {"DISPLAY": ":99"}):
+            with patch.object(mod.subprocess, "run", side_effect=[reply(root), reply(root), reply(name)]):
+                self.assertTrue(mod.native_window_manager())
+            with patch.object(mod.subprocess, "run", side_effect=[reply(root), reply(root.replace("200001", "200002"))]):
+                self.assertFalse(mod.native_window_manager())
+            with patch.object(mod.subprocess, "run", side_effect=[reply(root), reply(root), reply(name.replace("Xfwm4", "Other"))]):
+                self.assertFalse(mod.native_window_manager())
+        with patch.dict(mod.os.environ, {"DISPLAY": ""}):
+            self.assertFalse(mod.native_window_manager())
 
 
 if __name__ == "__main__":

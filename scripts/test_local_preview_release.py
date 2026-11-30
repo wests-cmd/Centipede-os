@@ -1,4 +1,4 @@
-"""No-network acceptance tests for immutable, fail-closed RC11 publication policy."""
+"""No-network acceptance tests for immutable, fail-closed 1.0.2 RC1 publication policy."""
 import unittest
 import json
 from pathlib import Path
@@ -35,17 +35,17 @@ class PreviewGateTests(unittest.TestCase):
         self.assertIn("CENTIPEDE_ENABLE_SIGNED_IOS_RELEASE", workflow)
 
     def test_accepted_tag_is_one_numbered_candidate_only(self):
-        release.validate_candidate(SHA, "1.0.1")
+        release.validate_candidate(SHA, "1.0.2")
         for version, tag, sha in [
             ("1.0.0", release.TAG, SHA),
-            ("1.0.1", "v1.0.1", SHA),
-            ("1.0.1", "v1.0.1-rc.12", SHA),
-            ("1.0.1", release.TAG, "short"),
+            ("1.0.2", "v1.0.2", SHA),
+            ("1.0.2", "v1.0.2-rc.2", SHA),
+            ("1.0.2", release.TAG, "short"),
         ]:
             with self.assertRaises(release.ReleaseError):
                 release.validate_candidate(sha, version, tag)
 
-    def test_all_three_real_main_push_runs_are_required(self):
+    def test_all_required_real_main_push_runs_are_required(self):
         status, _ = release.check_green_runs(green_runs(), SHA)
         self.assertEqual(status, "ready")
         for name in release.REQUIRED:
@@ -94,12 +94,12 @@ class PreviewGateTests(unittest.TestCase):
             raise AssertionError((method, endpoint))
 
         with patch.object(release, "api", side_effect=fake_api):
-            release.execute(SHA, "unittest-token", "1.0.1")
+            release.execute(SHA, "unittest-token", "1.0.2")
         tags = [call for call in calls if call[:2] == ("POST", "git/refs")]
         dispatches = [call for call in calls if call[:2] == ("POST", "actions/workflows/release.yml/dispatches")]
-        self.assertEqual(tags, [("POST", "git/refs", {"ref": "refs/tags/v1.0.1-rc.11", "sha": SHA})])
+        self.assertEqual(tags, [("POST", "git/refs", {"ref": "refs/tags/v1.0.2-rc.1", "sha": SHA})])
         self.assertEqual(dispatches, [
-            ("POST", "actions/workflows/release.yml/dispatches", {"ref": "v1.0.1-rc.11"})
+            ("POST", "actions/workflows/release.yml/dispatches", {"ref": "v1.0.2-rc.1"})
         ])
 
     def test_existing_tag_can_never_be_moved_or_replaced(self):
@@ -116,7 +116,7 @@ class PreviewGateTests(unittest.TestCase):
 
         with patch.object(release, "api", side_effect=fake_api):
             with self.assertRaises(release.ReleaseError):
-                release.execute(SHA, "unittest-token", "1.0.1")
+                release.execute(SHA, "unittest-token", "1.0.2")
 
     def test_existing_completed_preview_is_not_dispatched_twice(self):
         calls = []
@@ -131,20 +131,21 @@ class PreviewGateTests(unittest.TestCase):
                 return {"object": {"type": "commit", "sha": SHA}}
             if endpoint.startswith("releases/tags/"):
                 names = [
-                    "centipede-os-1.0.1-desktop-web-bundle.tar.gz",
-                    "centipede-os-1.0.1-x86_64.iso",
-                    "centipede-os-1.0.1-live-usb-x86_64.iso",
-                    "centipede-os-1.0.1-x86_64.qcow2",
-                    "centipede-docker-image-1.0.1.tar",
+                    "centipede-os-1.0.2-desktop-web-bundle.tar.gz",
+                    "centipede-os-1.0.2-x86_64.iso",
+                    "centipede-os-1.0.2-live-usb-x86_64.iso",
+                    "centipede-os-1.0.2-x86_64.qcow2",
+                    "centipede-docker-image-1.0.2.tar",
                     "release-manifest.json",
                     "SHA256SUMS",
+                    "centipede-runtime-1.0.2-linux-x86_64.tar.gz", "runtime-update.py", "runtime-SHA256SUMS", "runtime-release.json",
                 ]
                 return {"tag_name": release.TAG, "prerelease": True, "draft": False,
                         "assets": [{"name": x, "size": 100} for x in names]}
             raise AssertionError("must not write when already published")
 
         with patch.object(release, "api", side_effect=fake_api):
-            release.execute(SHA, "unittest-token", "1.0.1")
+            release.execute(SHA, "unittest-token", "1.0.2")
         self.assertFalse(any(method == "POST" for method, _ in calls))
 
     def test_completed_one_shot_from_older_main_commit_is_a_noop_on_future_pushes(self):
@@ -156,12 +157,13 @@ class PreviewGateTests(unittest.TestCase):
                 return {"object": {"type": "commit", "sha": OLD}}
             if endpoint.startswith("releases/tags/"):
                 names = [
-                    "centipede-os-1.0.1-desktop-web-bundle.tar.gz",
-                    "centipede-os-1.0.1-x86_64.iso",
-                    "centipede-os-1.0.1-live-usb-x86_64.iso",
-                    "centipede-os-1.0.1-x86_64.qcow2",
-                    "centipede-docker-image-1.0.1.tar",
+                    "centipede-os-1.0.2-desktop-web-bundle.tar.gz",
+                    "centipede-os-1.0.2-x86_64.iso",
+                    "centipede-os-1.0.2-live-usb-x86_64.iso",
+                    "centipede-os-1.0.2-x86_64.qcow2",
+                    "centipede-docker-image-1.0.2.tar",
                     "release-manifest.json", "SHA256SUMS",
+                    "centipede-runtime-1.0.2-linux-x86_64.tar.gz", "runtime-update.py", "runtime-SHA256SUMS", "runtime-release.json",
                 ]
                 return {
                     "tag_name": release.TAG, "prerelease": True, "draft": False,
@@ -170,7 +172,7 @@ class PreviewGateTests(unittest.TestCase):
             raise AssertionError("completed one-shot release must never requalify or write")
 
         with patch.object(release, "api", side_effect=api_stub):
-            release.execute(SHA, "unittest-token", "1.0.1")
+            release.execute(SHA, "unittest-token", "1.0.2")
         self.assertEqual([method for method, _ in calls], ["GET", "GET"])
 
     def test_existing_partial_preview_is_not_marked_a_success(self):
@@ -187,7 +189,7 @@ class PreviewGateTests(unittest.TestCase):
             raise AssertionError("must not modify a partial release")
         with patch.object(release, "api", side_effect=fake_api):
             with self.assertRaises(release.ReleaseError):
-                release.execute(SHA, "unittest-token", "1.0.1")
+                release.execute(SHA, "unittest-token", "1.0.2")
 
 
 if __name__ == "__main__":

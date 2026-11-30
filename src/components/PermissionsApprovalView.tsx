@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { KingdomActionUnlock } from './KingdomActionUnlock';
+import { kingdomActions } from '../api/kingdomActions';
 import { KingdomAdapter } from '../api/kingdomAdapter';
 import { ApprovalRequest, AuditLogEntry, SecurityNode } from '../types';
-import { Shield, Check, X, ShieldAlert, Key, FileText, Plus, RefreshCw } from 'lucide-react';
+import { Shield, Check, X, ShieldAlert, Key, FileText, RefreshCw } from 'lucide-react';
 
 interface PermissionsApprovalViewProps {
   adapter: KingdomAdapter;
@@ -14,66 +16,65 @@ export const PermissionsApprovalView: React.FC<PermissionsApprovalViewProps> = (
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
-  // Create approval form state
-  const [cap, setCap] = useState('filesystem.delete');
-  const [op, setOp] = useState('delete_tmp');
-  const [reason, setReason] = useState('Centipede OS security request test');
-
+  const [unlocked, setUnlocked] = useState(kingdomActions.isUnlocked());
+  const [readError, setReadError] = useState('Approvals have not been read yet.');
+  const [observed, setObserved] = useState(false);
+  const localChannel = () => { try { return adapter.isReadOnlyConnection() && new URL(adapter.getBaseUrl()).origin === window.location.origin; } catch { return false; } };
+  const [deciding, setDeciding] = useState(false);
+  const [review, setReview] = useState<{ id: string; decision: 'approve' | 'deny'; snapshot: string } | null>(null);
+  const inFlight = useRef(false);
+  const reading = useRef(false);
+  const fingerprint = (a: ApprovalRequest) => JSON.stringify([a.id,a.status,a.capability,a.operation,a.requesting_actor,a.parameters]);
   const refreshData = async () => {
+    if (reading.current) return;
+    reading.current = true;
     setLoading(true);
     try {
-      const [pRes, aRes, auditRes] = await Promise.all([
-        adapter.get_permissions().catch(() => ({ nodes: [] })),
-        adapter.list_approvals().catch(() => []),
-        adapter.get_audit(20).catch(() => ({ audit_logs: [] })),
+      const [pRes, aRes, auditRes] = await Promise.allSettled([
+        adapter.get_permissions(), adapter.list_approvals(), adapter.get_audit(20)
       ]);
-      setNodes(pRes.nodes || []);
-      setApprovals(aRes || []);
-      setAuditLogs(Array.isArray(auditRes) ? auditRes : auditRes?.audit_logs || []);
-    } catch (err) {
-      // Handled
+      if (pRes.status === 'fulfilled') setNodes(pRes.value.nodes || []);
+      if (auditRes.status === 'fulfilled') setAuditLogs(Array.isArray(auditRes.value) ? auditRes.value : auditRes.value?.audit_logs || []);
+      if (aRes.status === 'fulfilled' && Array.isArray(aRes.value)) {
+        setObserved(true);
+        setApprovals(aRes.value || []);
+        setReadError('');
+      } else {
+        setReadError('Cannot refresh approvals. Previously loaded requests may be stale; decisions are disabled.');
+      }
     } finally {
+      reading.current = false;
       setLoading(false);
     }
   };
-
   useEffect(() => {
-    refreshData();
-    const interval = setInterval(refreshData, 3000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const handleApprove = async (id: string) => {
+    const unsubscribe = kingdomActions.subscribe(setUnlocked);
+    void refreshData();
+    const interval = setInterval(() => { setUnlocked(kingdomActions.isUnlocked()); void refreshData(); }, 3000);
+    return () => { clearInterval(interval); unsubscribe(); };
+  }, [adapter]);
+  useEffect(() => { if (!unlocked) setReview(null); }, [unlocked]);
+  const confirmDecision = async () => {
+    if (!review || inFlight.current || !localChannel() || !kingdomActions.isUnlocked() || readError) return;
+    inFlight.current = true;
+    setDeciding(true);
+    setMessage('');
     try {
-      await adapter.approve(id, 'centipede_admin', 'Approved in Centipede OS UI');
-      setMessage(`Approval ${id} GRANTED.`);
-      refreshData();
-      setTimeout(() => setMessage(''), 3000);
-    } catch (err: any) {
-      setMessage(`Approval failed: ${err.message}`);
-    }
-  };
-
-  const handleDeny = async (id: string) => {
-    try {
-      await adapter.deny(id, 'centipede_admin', 'Denied in Centipede OS UI');
-      setMessage(`Approval ${id} DENIED.`);
-      refreshData();
-      setTimeout(() => setMessage(''), 3000);
-    } catch (err: any) {
-      setMessage(`Denial failed: ${err.message}`);
-    }
-  };
-
-  const handleCreateRequest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const created = await adapter.create_approval(cap, op, reason, 'centipede_user', 'HIGH');
-      setMessage(`Created new approval request: ${created.id}`);
-      refreshData();
-      setTimeout(() => setMessage(''), 3000);
-    } catch (err: any) {
-      setMessage(`Failed to create request: ${err.message}`);
+      const fresh = await adapter.list_approvals('pending');
+      const item = fresh.find(a => a.id === review.id);
+      if (!item || item.status !== 'pending' || fingerprint(item) !== review.snapshot)
+        throw new Error('The reviewed request changed or expired. Refresh and review again.');
+      if (!localChannel()) throw new Error('Kingdom connection changed during review.');
+      const result = await kingdomActions.decideApproval(review.id, review.decision);
+      setMessage(`Kingdom confirmed approval ${result.id}: ${result.status}. This does not confirm task execution.`);
+      setApprovals(old => old.filter(a => a.id !== result.id));
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Decision outcome unknown. Refresh approvals before retrying.');
+    } finally {
+      setReview(null);
+      inFlight.current = false;
+      setDeciding(false);
+      void refreshData();
     }
   };
 
@@ -99,6 +100,9 @@ export const PermissionsApprovalView: React.FC<PermissionsApprovalViewProps> = (
         </button>
       </div>
 
+      {localChannel() ? <KingdomActionUnlock /> : <p role="status">Approval decisions require the configured same-origin Kingdom connection. Direct connections are inspection only here.</p>}
+      {!unlocked && <p role="status" className="text-sm text-slate-300">Read-only until owner actions are unlocked on this computer. Approve and Deny require explicit review.</p>}
+      {readError && <p role="alert" className="text-sm text-red-300">{readError}</p>}
       {message && (
         <div className="bg-blue-950/60 border border-blue-500/40 text-blue-300 px-4 py-3 rounded-xl text-sm">
           {message}
@@ -110,12 +114,12 @@ export const PermissionsApprovalView: React.FC<PermissionsApprovalViewProps> = (
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <ShieldAlert className="w-5 h-5 text-amber-400" />
-            <h3 className="text-lg font-bold text-white">Pending Security Approvals ({pendingApprovals.length})</h3>
+            <h3 className="text-lg font-bold text-white">Pending Security Approvals ({readError || !observed ? 'unknown' : pendingApprovals.length})</h3>
           </div>
         </div>
 
         {pendingApprovals.length === 0 ? (
-          <p className="text-slate-400 text-sm italic">No pending approval requests. ZeroTrust policy is fully satisfied.</p>
+          <p className="text-slate-400 text-sm italic">{readError || !observed ? 'Pending approval count unavailable.' : 'No pending approval requests were returned. This does not establish overall security readiness.'}</p>
         ) : (
           <div className="space-y-3">
             {pendingApprovals.map((appr) => (
@@ -127,7 +131,7 @@ export const PermissionsApprovalView: React.FC<PermissionsApprovalViewProps> = (
                   <div className="flex items-center space-x-2">
                     <span className="font-mono text-amber-400 font-bold text-xs">{appr.id}</span>
                     <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] uppercase font-bold">
-                      Risk: {appr.risk_level || 'HIGH'}
+                      Risk: {appr.risk_level || 'unknown'}
                     </span>
                   </div>
                   <div className="text-white text-sm font-semibold">
@@ -140,16 +144,18 @@ export const PermissionsApprovalView: React.FC<PermissionsApprovalViewProps> = (
 
                 <div className="flex items-center space-x-2">
                   <button
-                    onClick={() => handleApprove(appr.id)}
-                    className="flex items-center space-x-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-xl text-xs transition-colors shadow-lg shadow-emerald-600/20"
+                    disabled={!localChannel() || !unlocked || !!readError || deciding || !!review}
+                    onClick={() => setReview({id: appr.id, decision: 'approve', snapshot: fingerprint(appr)})}
+                    className="disabled:opacity-40 disabled:cursor-not-allowed flex items-center space-x-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-xl text-xs transition-colors shadow-lg shadow-emerald-600/20"
                   >
                     <Check className="w-4 h-4" />
                     <span>Approve</span>
                   </button>
 
                   <button
-                    onClick={() => handleDeny(appr.id)}
-                    className="flex items-center space-x-1 bg-red-600 hover:bg-red-500 text-white font-bold px-4 py-2 rounded-xl text-xs transition-colors shadow-lg shadow-red-600/20"
+                    disabled={!localChannel() || !unlocked || !!readError || deciding || !!review}
+                    onClick={() => setReview({id: appr.id, decision: 'deny', snapshot: fingerprint(appr)})}
+                    className="disabled:opacity-40 disabled:cursor-not-allowed flex items-center space-x-1 bg-red-600 hover:bg-red-500 text-white font-bold px-4 py-2 rounded-xl text-xs transition-colors shadow-lg shadow-red-600/20"
                   >
                     <X className="w-4 h-4" />
                     <span>Deny</span>
@@ -161,35 +167,15 @@ export const PermissionsApprovalView: React.FC<PermissionsApprovalViewProps> = (
         )}
       </div>
 
-      {/* Manual Request Creator Form */}
-      <form onSubmit={handleCreateRequest} className="bg-slate-800/60 border border-slate-700 rounded-2xl p-5 space-y-3">
-        <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-          Create Test Approval Request
+      {review && <section aria-label="Review exact Kingdom approval" className="border border-slate-600 bg-slate-900 rounded-xl p-4 space-y-3">
+        <h3 className="font-semibold text-white">Review {review.decision} decision</h3>
+        <p className="text-sm text-slate-300">Request {review.id}. Inspect the exact operation and parameters below. Approval grants the request, not proof of task success.</p>
+        <pre className="text-xs whitespace-pre-wrap break-all max-h-64 overflow-auto text-slate-200">{JSON.stringify(JSON.parse(review.snapshot), null, 2)}</pre>
+        <div className="flex gap-3">
+          <button type="button" disabled={deciding || !localChannel() || !unlocked || !!readError} onClick={() => void confirmDecision()} className="rounded-lg border border-blue-600 px-4 py-2 disabled:opacity-40">Confirm {review.decision}</button>
+          <button type="button" disabled={deciding} onClick={() => setReview(null)} className="rounded-lg border border-slate-600 px-4 py-2">Back</button>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <input
-            type="text"
-            value={cap}
-            onChange={(e) => setCap(e.target.value)}
-            placeholder="Capability (e.g. process.execute)"
-            className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
-          />
-          <input
-            type="text"
-            value={op}
-            onChange={(e) => setOp(e.target.value)}
-            placeholder="Operation"
-            className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
-          />
-          <button
-            type="submit"
-            className="bg-amber-600 hover:bg-amber-500 text-white font-semibold py-2 px-4 rounded-xl text-xs transition-colors flex items-center justify-center space-x-1"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Generate Request</span>
-          </button>
-        </div>
-      </form>
+      </section>}
 
       {/* Registered Security Nodes */}
       <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-6">
@@ -221,12 +207,12 @@ export const PermissionsApprovalView: React.FC<PermissionsApprovalViewProps> = (
       <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 space-y-3">
         <div className="flex items-center space-x-2 mb-2">
           <FileText className="w-5 h-5 text-blue-400" />
-          <h3 className="text-lg font-bold text-white">Immutable Security Audit Trail</h3>
+          <h3 className="text-lg font-bold text-white">Kingdom Security Audit Records</h3>
         </div>
 
         <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-xs max-h-60 overflow-y-auto space-y-2">
           {auditLogs.length === 0 ? (
-            <p className="text-slate-500 italic">No audit log entries recorded yet.</p>
+            <p className="text-slate-500 italic">No audit records available in this view.</p>
           ) : (
             auditLogs.map((log, idx) => (
               <div key={idx} className="flex justify-between items-center py-1 border-b border-slate-900 text-slate-300">

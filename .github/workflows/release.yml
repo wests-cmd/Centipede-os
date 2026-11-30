@@ -60,9 +60,13 @@ jobs:
           path: release/desktop/
           if-no-files-found: error
 
+  installed-runtime:
+    needs: release-gate
+    uses: ./.github/workflows/runtime-update-candidate.yml
+
   publish:
     name: Validate and publish verified artifacts
-    needs: [platforms, desktop]
+    needs: [platforms, desktop, installed-runtime]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -84,6 +88,8 @@ jobs:
           CENTIPEDE_STABLE_RELEASE_APPROVED: ${{ vars.CENTIPEDE_STABLE_RELEASE_APPROVED }}
           CENTIPEDE_GA_APPROVED_SHA: ${{ vars.CENTIPEDE_GA_APPROVED_SHA }}
         run: bun scripts/create-platform-release-manifest.ts
+      - name: Validate paired installed-runtime archive and exact revision
+        run: python3 scripts/prepare-runtime-release.py
       - name: Publish verified assets
         uses: softprops/action-gh-release@v2
         with:
@@ -96,6 +102,7 @@ jobs:
             release/manifests/*.json
             release/release-manifest.json
             release/SHA256SUMS
+            release/runtime/*
           draft: false
           prerelease: ${{ contains(github.ref_name, '-rc.') }}
           make_latest: ${{ contains(github.ref_name, '-rc.') && 'false' || 'true' }}

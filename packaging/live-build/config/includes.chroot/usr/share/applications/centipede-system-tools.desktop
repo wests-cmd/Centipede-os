@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Centipede System & Recovery
+GenericName=Native system controls and connection recovery
+Comment=Open real Debian apps, collect hardware information and recover authorized SSH access
+Exec=/usr/local/bin/centipede-system-tools
+Icon=preferences-system
+Terminal=false
+Categories=System;Settings;Utility;
+StartupNotify=true
