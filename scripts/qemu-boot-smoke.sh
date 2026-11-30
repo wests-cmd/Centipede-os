@@ -72,7 +72,7 @@ for _ in $(seq 1 420); do
     for attempt in $(seq 1 15); do
       python3 - "$MONITOR" "$SCREEN" <<'PY'
 import socket, sys, time
-s=socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.settimeout(5); s.connect(sys.argv[1]); time.sleep(.3); s.recv(4096); s.sendall(("screendump " + sys.argv[2] + "\\r\\n").encode()); time.sleep(1); s.close()
+s=socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.settimeout(5); s.connect(sys.argv[1]); time.sleep(.3); s.recv(4096); s.sendall(("screendump " + sys.argv[2] + "\r\n").encode()); time.sleep(1); s.close()
 PY
       [[ -s "$SCREEN" ]] || { echo 'QEMU did not capture its booted desktop.' >&2; exit 1; }
       if python3 scripts/validate-qemu-screenshot.py "$SCREEN"; then
