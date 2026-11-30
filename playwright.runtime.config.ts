@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test';
 const origin='http://127.0.0.1:32190';
 export default defineConfig({
   testDir:'tests/runtime-ui',
+  testMatch:'**/*.playwright.ts',
   timeout:30000,
   use:{baseURL:origin, browserName:'chromium'},
   webServer:[
