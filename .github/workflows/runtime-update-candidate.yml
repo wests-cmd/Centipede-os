@@ -23,7 +23,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun x tsc --noEmit
-      - run: bun test tests/unit/kingdom_owner_actions.test.ts
+      - run: bun test tests/unit/kingdom_owner_actions.test.ts tests/unit/kingdom_proxy.test.ts tests/unit/mobile_owner_pairing.test.ts
       - run: python3 -m unittest discover -s tests -p test_runtime_update.py
       - run: bun run build
       - name: Build paired runtime and web artifact
