@@ -23,3 +23,15 @@ export function parseProcessRssKiB(status: string): number | null {
   const value = Number(match[1]);
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
+
+/** Parse one authoritative Linux MemAvailable sample; unknown input remains unknown. */
+export function parseMemAvailableBytes(meminfo: string): number | null {
+  if (typeof meminfo !== 'string') return null;
+  const rows = meminfo.split(/\r?\n/).filter(line => line.startsWith('MemAvailable:'));
+  if (rows.length !== 1) return null;
+  const match = /^MemAvailable:\s*(\d+)\s+kB$/.exec(rows[0]);
+  if (!match) return null;
+  const kib = Number(match[1]);
+  const bytes = kib * 1024;
+  return kib > 0 && Number.isSafeInteger(bytes) ? bytes : null;
+}
