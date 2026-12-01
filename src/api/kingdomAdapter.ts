@@ -60,7 +60,8 @@ export function getDefaultKingdomApiUrl(): string {
   }
   if (native) return '';
   if (typeof window !== 'undefined' && window.location?.origin) {
-    return `${window.location.origin}/api/v1/kingdom`;
+    try { return validateKingdomEndpoint(`${window.location.origin}/api/v1/kingdom`); }
+    catch { return ''; }
   }
   return 'http://localhost:8000';
 }
@@ -110,7 +111,7 @@ export class KingdomAdapter {
 
   constructor(baseUrl: string = getDefaultKingdomApiUrl()) {
     this.baseUrl = Capacitor.isNativePlatform() ? validateMobileEndpoint(baseUrl) : validateKingdomEndpoint(baseUrl);
-    this.wsUrl = this.baseUrl.replace(/^http/, 'ws') + '/ws';
+    this.wsUrl = this.baseUrl ? this.baseUrl.replace(/^http/, 'ws') + '/ws' : '';
     this.updateCachedReadProxy();
     this.initEndpointIndices();
   }
@@ -145,7 +146,7 @@ export class KingdomAdapter {
     this.disconnect();
     this.endpointRegexCache.clear();
     this.baseUrl = url.replace(/\/$/, '');
-    this.wsUrl = this.baseUrl.replace(/^http/, 'ws') + '/ws';
+    this.wsUrl = this.baseUrl ? this.baseUrl.replace(/^http/, 'ws') + '/ws' : '';
     this.updateCachedReadProxy();
   }
 
@@ -558,7 +559,7 @@ export class KingdomAdapter {
   }
 
   private initWebSocket(): void {
-    if (typeof WebSocket === 'undefined') return;
+    if (!this.wsUrl || typeof WebSocket === 'undefined') return;
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
       return;
     }

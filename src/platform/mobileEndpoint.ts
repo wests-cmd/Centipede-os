@@ -15,7 +15,7 @@ function isLoopbackHost(rawHost: string): boolean {
  */
 export function validateKingdomEndpoint(raw: string): string {
   if (!raw.trim()) return '';
-  if (/\s|[\\\x00-\x1f]/.test(raw) || raw.includes('?') || raw.includes('#')) {
+  if (/\s|[\\\x00-\x1f]/.test(raw) || raw.includes('?') || raw.includes('#') || raw.includes('@')) {
     throw new Error('Use a Kingdom URL without whitespace, backslashes, query parameters or fragments.');
   }
   const url = new URL(raw.trim());

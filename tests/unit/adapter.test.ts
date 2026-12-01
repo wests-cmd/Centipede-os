@@ -1,4 +1,4 @@
-import { test, expect, vi } from 'vitest';
+import { test, expect } from 'vitest';
 import { KingdomAdapter, KingdomApiError } from '../../src/api/kingdomAdapter';
 import { capabilityNegotiator } from '../../src/api/capabilityNegotiator';
 
@@ -112,4 +112,18 @@ test('KingdomAdapter pins fetch redirect, credential, cache and referrer policy'
   expect(calls[0].init.cache).toBe('no-store');
   expect(calls[0].init.referrerPolicy).toBe('no-referrer');
   expect((calls[0].init.headers as Record<string, string>)['X-Fixture']).toBe('present');
+});
+
+test('empty Kingdom endpoint fails closed without a relative fetch or WebSocket', async () => {
+  const adapter = new KingdomAdapter('');
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = (async () => { called = true; return Response.json({}); }) as typeof fetch;
+  try {
+    await expect(adapter.get_status()).rejects.toMatchObject({code: 'KINGDOM_OFFLINE'});
+  } finally {
+    globalThis.fetch = originalFetch;
+    adapter.disconnect();
+  }
+  expect(called).toBe(false);
 });
