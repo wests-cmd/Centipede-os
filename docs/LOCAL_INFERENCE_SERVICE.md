@@ -40,6 +40,14 @@ Only a `ready` result reveals the explicit **Ask local model** form. Each questi
 
 The iOS/Android companion displays that local inference workers are not enabled and sends no request. This UI does not configure executable/model paths, download models, add remote workers, or grant access to Kingdom.
 
+## Segmentor Settings behavior
+
+- Desktop Settings exposes a manual **Check local model** action. Opening Settings does not poll, hash the model, load it, or start a child process.
+- The informational prompt form is shown only after the server returns a `ready` receipt for the configured model/runtime. Asking is a separate explicit click.
+- The answer is kept only in component memory and labeled **unverified model text**. The client rejects any response that claims action execution or approval; it does not submit a Kingdom task.
+- Native iOS/Android show that local CPU inference is not enabled there and issue no local-inference request. No mobile worker is registered or admitted by this UI.
+- A status or generation request requires the loopback/local-origin gate and explicit owner-intent header, in addition to the host environment opt-in. This is intentionally independent of Kingdom credentials so Centipede remains standalone; it is not isolation between untrusted processes sharing the same local OS account.
+
 ## What is and isn't verified
 
 The source and CI tests can verify access controls, configured/disabled behavior, receipt checking, memory thresholds and an isolated fake executable lifecycle. They **cannot prove** actual `llama-cli` performance, thermal load, desktop responsiveness, Kingdom/DT1 worker failover or power-loss recovery on the target ~4 GiB machine. Those require a real machine and completed benchmark, as tracked in [issue #158](https://github.com/wests-cmd/Centipede-os/issues/158) and the GA gate [#150](https://github.com/wests-cmd/Centipede-os/issues/150).
