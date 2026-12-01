@@ -1,4 +1,4 @@
-import { test, expect } from 'vitest';
+import { test, expect, vi } from 'vitest';
 import { KingdomAdapter, KingdomApiError } from '../../src/api/kingdomAdapter';
 import { capabilityNegotiator } from '../../src/api/capabilityNegotiator';
 
@@ -78,4 +78,38 @@ test('Kingdom Dynamic Capability, Handshake & Reconnect Resilience Matrix', asyn
   // 5. Reconnect triggers rediscovery and renegotiation
   adapter.disconnect();
   expect(adapter.getConnectionState()).toBe('DISCONNECTED');
+});
+
+test('KingdomAdapter validates saved and changed endpoints before use', () => {
+  const adapter = new KingdomAdapter('https://kingdom.example');
+  expect(adapter.getBaseUrl()).toBe('https://kingdom.example');
+  expect(() => adapter.setBaseUrl('http://10.0.0.2:8000')).toThrow();
+  expect(adapter.getBaseUrl()).toBe('https://kingdom.example');
+  adapter.setBaseUrl('http://localhost:8000');
+  expect(adapter.getBaseUrl()).toBe('http://localhost:8000');
+});
+
+test('KingdomAdapter pins fetch redirect, credential, cache and referrer policy', async () => {
+  const adapter = new KingdomAdapter('https://kingdom.example');
+  const originalFetch = globalThis.fetch;
+  const calls: Array<{url: string; init: RequestInit}> = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({url: String(input), init: init || {}});
+    return Response.json({running: false, mode: 'adaptive', version: 'v1TAS', tasks: {queued: 0, running: 0, completed: 0, failed: 0, cancelled: 0}});
+  }) as typeof fetch;
+  try {
+    await (adapter as any).fetchJson('/status', {
+      redirect: 'follow', credentials: 'include', cache: 'force-cache',
+      referrerPolicy: 'unsafe-url', headers: {'X-Fixture': 'present'},
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  expect(calls).toHaveLength(1);
+  expect(calls[0].url).toBe('https://kingdom.example/status');
+  expect(calls[0].init.redirect).toBe('error');
+  expect(calls[0].init.credentials).toBe('same-origin');
+  expect(calls[0].init.cache).toBe('no-store');
+  expect(calls[0].init.referrerPolicy).toBe('no-referrer');
+  expect((calls[0].init.headers as Record<string, string>)['X-Fixture']).toBe('present');
 });

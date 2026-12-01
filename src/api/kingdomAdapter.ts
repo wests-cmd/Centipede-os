@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { validateMobileEndpoint } from '../platform/mobileEndpoint';
+import { validateKingdomEndpoint, validateMobileEndpoint } from '../platform/mobileEndpoint';
 import { OBSERVATION_READ_PATHS, ObservationSummary, unavailableObservation } from './kingdomObservations';
 import {
   ApprovalRequest,
@@ -52,7 +52,10 @@ export function getDefaultKingdomApiUrl(): string {
   if (typeof window !== 'undefined') {
     try {
       const saved = window.localStorage?.getItem('centipede_kingdom_url');
-      if (saved) return native ? validateMobileEndpoint(saved) : saved;
+      if (saved) {
+        try { return native ? validateMobileEndpoint(saved) : validateKingdomEndpoint(saved); }
+        catch { return ''; } // Never reuse an invalid saved endpoint.
+      }
     } catch { /* Ignore unavailable storage or an invalid old mobile endpoint. */ }
   }
   if (native) return '';
@@ -106,7 +109,7 @@ export class KingdomAdapter {
   private cachedUsesReadProxy: boolean = false;
 
   constructor(baseUrl: string = getDefaultKingdomApiUrl()) {
-    this.baseUrl = baseUrl.replace(/\/$/, '');
+    this.baseUrl = Capacitor.isNativePlatform() ? validateMobileEndpoint(baseUrl) : validateKingdomEndpoint(baseUrl);
     this.wsUrl = this.baseUrl.replace(/^http/, 'ws') + '/ws';
     this.updateCachedReadProxy();
     this.initEndpointIndices();
@@ -138,7 +141,7 @@ export class KingdomAdapter {
   }
 
   public setBaseUrl(url: string): void {
-    if (Capacitor.isNativePlatform()) url = validateMobileEndpoint(url);
+    url = Capacitor.isNativePlatform() ? validateMobileEndpoint(url) : validateKingdomEndpoint(url);
     this.disconnect();
     this.endpointRegexCache.clear();
     this.baseUrl = url.replace(/\/$/, '');
@@ -326,19 +329,25 @@ export class KingdomAdapter {
       throw new KingdomApiError('AUTHORIZATION_DENIED',
         'This Centipede connection is read-only. Kingdom actions require a separate authenticated, owner-authorized action channel.');
     }
+    if (!this.baseUrl) throw new KingdomApiError('KINGDOM_OFFLINE', 'Configure a valid Kingdom HTTPS address before connecting.');
     const url = `${this.baseUrl}${path}`;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
     const startMs = Date.now();
 
     try {
+      const { headers: requestHeaders, ...requestOptions } = options;
       const res = await fetch(url, {
+        ...requestOptions,
         headers: {
           'Content-Type': 'application/json',
-          ...(options.headers || {}),
+          ...(requestHeaders || {}),
         },
         signal: controller.signal,
-        ...options,
+        redirect: 'error',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
       });
 
       clearTimeout(timeoutId);
