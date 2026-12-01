@@ -13,6 +13,7 @@ import urllib.request
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
+parser.add_argument('--node', action='store_true', help='Run a bundled Node entry using installed Node')
 parser.add_argument('--web-root', type=Path, required=True)
 args = parser.parse_args()
 binary = args.binary.resolve()
@@ -29,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix='centipede-packaged-') as directory:
                CENTIPEDE_KNOWLEDGE_HOME=str(Path(directory)/'knowledge'))
     env.pop('KINGDOM_API_TOKEN', None)
     with (Path(directory)/'server.log').open('w+b') as log:
-        child = subprocess.Popen([str(binary)], cwd=directory, env=env, stdout=log, stderr=log,
+        child = subprocess.Popen((['node', str(binary)] if args.node else [str(binary)]), cwd=directory, env=env, stdout=log, stderr=log,
                                  creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         try:
             origin = f'http://127.0.0.1:{port}'

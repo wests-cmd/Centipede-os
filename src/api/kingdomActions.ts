@@ -167,6 +167,14 @@ export class KingdomActions {
     if (data?.acknowledged !== true || data?.runId !== runId)
       throw new Error('Background worker did not confirm alert acknowledgement.');
   }
+  public async decideApproval(id: string, decision: 'approve' | 'deny'): Promise<{ id: string; status: 'approved' | 'denied' }> {
+    if (!this.isUnlocked()) throw new Error('Unlock the Kingdom owner session before deciding approvals.');
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || !['approve', 'deny'].includes(decision)) throw new Error('Invalid approval decision.');
+    const result = await this.request(`approvals/${id}/${decision}`, {});
+    const expected = decision === 'approve' ? 'approved' : 'denied';
+    if (result?.id !== id || result?.status !== expected) throw new Error('Approval outcome unconfirmed. Refresh approvals before retrying.');
+    return result;
+  }
   public async cancelTask(id: string): Promise<TaskItem> {
     if (!this.isUnlocked()) throw new Error('Unlock the Kingdom owner session to cancel a task.');
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new Error('Invalid Kingdom task ID.');
