@@ -32,6 +32,14 @@ The model file must be read-only (`chmod a-w`, ideally owned by root), the model
 - The helper samples system available RAM and child RSS immediately and throughout generation. Missing or malformed `/proc/<pid>/status`, or a child that exits before any valid RSS sample, fails closed and terminates the process group. Output is capped at 12 KiB. It never attempts to install packages, call tools, approve actions or send prompts to the internet.
 - Answers are labeled **unverified model text** in Segmentor. Complex work is still explicitly submitted through the existing separately authorized Kingdom action route and obtains a canonical Kingdom task ID. No automatic complex-task re-routing or permissions can be inferred from model text.
 
+## Segmentor desktop settings
+
+The desktop Settings panel offers a manual **Check local model** action. It does not poll the local service or hash model files when the Settings view opens. Checking reads the host configuration, benchmark receipt and complete model digest; it does not load the model or run inference. The panel shows the measured model identity, context/thread profile, observed peak RSS and available host RAM.
+
+Only a `ready` result reveals the explicit **Ask local model** form. Each question is sent to the same-origin, host-only endpoint with the owner-intent header. The answer is labeled unverified and the client rejects any response that claims actions were executed or approval granted. The answer is not submitted to Kingdom and is not persisted by the panel.
+
+The iOS/Android companion displays that local inference workers are not enabled and sends no request. This UI does not configure executable/model paths, download models, add remote workers, or grant access to Kingdom.
+
 ## What is and isn't verified
 
 The source and CI tests can verify access controls, configured/disabled behavior, receipt checking, memory thresholds and an isolated fake executable lifecycle. They **cannot prove** actual `llama-cli` performance, thermal load, desktop responsiveness, Kingdom/DT1 worker failover or power-loss recovery on the target ~4 GiB machine. Those require a real machine and completed benchmark, as tracked in [issue #158](https://github.com/wests-cmd/Centipede-os/issues/158) and the GA gate [#150](https://github.com/wests-cmd/Centipede-os/issues/150).
