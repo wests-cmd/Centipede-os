@@ -1,6 +1,9 @@
 {
   "lockfileVersion": 1,
   "configVersion": 0,
+  "overrides": {
+    "tar": "7.5.21",
+  },
   "workspaces": {
     "": {
       "name": "centipede-os",
@@ -25,9 +28,6 @@
         "typescript": "^5.7.2",
         "vite": "^8.3.8",
         "vitest": "^5.1.1",
-      },
-      "overrides": {
-        "tar": "7.5.21",
       },
     },
   },
