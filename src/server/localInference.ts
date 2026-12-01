@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import type { ApiRequest, ApiResponse } from './routes';
-import { cgroupAvailableBytes, appendBoundedOutput, parseProcessRssKiB } from './localInferenceBounds';
+import { cgroupAvailableBytes, appendBoundedOutput, parseProcessRssKiB, parseMemAvailableBytes } from './localInferenceBounds';
 
 const PREFIX = '/api/v1/local-ai';
 const MIN_AVAILABLE_BYTES = 1536 * 1024 * 1024;
@@ -35,12 +35,8 @@ type Status = {
 type Verified = { status: Status; cli: string; model: string; maxRssKiB: number };
 
 export function memAvailableBytes(raw: string): number | null {
-  const result = raw.match(/^MemAvailable:\s*(\d+)\s+kB$/m);
-  if (!result) return null;
-  const kib = Number(result[1]);
-  return Number.isSafeInteger(kib * 1024) && kib > 0 ? kib * 1024 : null;
+  return parseMemAvailableBytes(raw);
 }
-
 export function memoryAdmitted(availableBytes: number | null, measuredKiB: number): boolean {
   return availableBytes !== null && Number.isSafeInteger(availableBytes) && Number.isSafeInteger(measuredKiB) &&
     measuredKiB > 0 && measuredKiB <= RSS_MAX_KIB &&
