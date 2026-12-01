@@ -7,6 +7,7 @@ import { HOME_VISUALS, HomeVisual } from './CentipedeWorldVisual';
 import { AccessibilitySettings } from './AccessibilitySettings';
 import { HomeMediaPicker } from './HomeMediaPicker';
 import { ART_BACKGROUND } from './LocalMediaBackground';
+import { LocalInferenceSettings } from './LocalInferenceSettings';
 
 interface SettingsPanelProps {
   adapter: KingdomAdapter;
@@ -165,6 +166,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ adapter, homeVisua
           ))}
         </div>
       </div>
+
+      <LocalInferenceSettings />
 
       {/* Graphical Storage Manager Card */}
       <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 space-y-6 shadow-xl">
