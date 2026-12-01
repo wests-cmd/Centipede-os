@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { KingdomConnectorPanel } from './KingdomConnectorPanel';
 import { IDENTITY_READ_PATHS, type KingdomIdentity } from '../api/kingdomIdentity';
 import { KingdomRuntimeInfo } from '../types';
 import { AlertTriangle, ExternalLink, Shield } from 'lucide-react';
@@ -130,6 +131,7 @@ export const KingdomUpdateCenter: React.FC<KingdomUpdateCenterProps> = ({ runtim
         </dl>
         <p className="text-xs text-slate-400">Host/container identity, signed update availability, resource attribution and rollback need a separate trusted host broker. A version label does not identify the deployed image.</p>
       </section>
+      <KingdomConnectorPanel available={connected && sameOriginProxy} />
       <a
         href="https://github.com/wests-cmd/kingdom/releases"
         target="_blank"
