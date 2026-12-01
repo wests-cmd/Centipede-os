@@ -1,6 +1,6 @@
 # Kingdom connector integration
 
-Centipede consumes the fixed owner-authenticated Kingdom GET /integrations/mcp/contract through its existing same-origin read-only proxy. The Kingdom Engine management screen checks the contract against a narrow allowlist and displays what the connected service actually advertises. Old backends returning 404 are unsupported. No token, arbitrary endpoint, tool command or client pairing is forwarded.
+Centipede consumes the fixed owner-authenticated Kingdom GET /integrations/mcp/contract through its existing same-origin read-only proxy. The Kingdom Engine management screen checks the contract against a narrow allowlist and displays what the connected service actually advertises. Old backends returning 404 are unsupported. No token, arbitrary endpoint, tool command or client pairing is forwarded. Plaintext `localhost` is normalized to numeric `127.0.0.1` before the bearer is sent; HTTPS retains the configured hostname for certificate-name verification.
 
 Kingdom implementation: https://github.com/wests-cmd/kingdom/pull/205 (stacked on v1.3). Initial connector is local stdio, not a remote ChatGPT connector. A reported contract does not establish installation, enrollment, authorization, live connection or successful execution. Mutation admission, including workspace listing, is blocked until separately scoped identity and independent exact owner approval are implemented. Centipede rejects the older mutation-advertising contract. No direct side-tab operation is claimed.
 

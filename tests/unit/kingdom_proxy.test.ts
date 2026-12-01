@@ -206,6 +206,37 @@ describe('Kingdom runtime identity projection', () => {
 });
 
 
+describe('Kingdom upstream loopback normalization', () => {
+  it('pins plaintext localhost to numeric loopback and preserves HTTPS hostname identity', async () => {
+    process.env.KINGDOM_API_URL = 'http://localhost:8000';
+    process.env.KINGDOM_API_TOKEN = 'fixture-only';
+    const calls: string[] = [];
+    globalThis.fetch = (async input => {
+      calls.push(String(input));
+      return Response.json({running: false});
+    }) as typeof fetch;
+    const result = await apiRouter.handleRequest({
+      path: '/api/v1/kingdom/status', method: 'GET', isLocalAdmin: true,
+    });
+    expect(result.status).toBe(200);
+    expect(calls).toEqual(['http://127.0.0.1:8000/status']);
+    process.env.KINGDOM_API_URL = 'https://localhost:8000';
+    const tlsCalls: string[] = [];
+    globalThis.fetch = (async input => {
+      tlsCalls.push(String(input));
+      return Response.json({running: false});
+    }) as typeof fetch;
+    expect((await apiRouter.handleRequest({
+      path: '/api/v1/kingdom/status', method: 'GET', isLocalAdmin: true,
+    })).status).toBe(200);
+    expect(tlsCalls).toEqual(['https://localhost:8000/status']);
+    process.env.KINGDOM_API_URL = 'http://localhost.evil:8000';
+    expect((await apiRouter.handleRequest({
+      path: '/api/v1/kingdom/status', method: 'GET', isLocalAdmin: true,
+    })).status).toBe(503);
+  });
+});
+
 describe('MCP connector contract proxy',()=>{
   afterEach(()=>{
     if(originalApiUrl===undefined)delete process.env.KINGDOM_API_URL;else process.env.KINGDOM_API_URL=originalApiUrl;
