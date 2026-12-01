@@ -32,6 +32,8 @@ The model file must be read-only (`chmod a-w`, ideally owned by root), the model
 - The helper samples system available RAM and child RSS immediately and throughout generation. Missing or malformed `/proc/<pid>/status`, or a child that exits before any valid RSS sample, fails closed and terminates the process group. Output is capped at 12 KiB. It never attempts to install packages, call tools, approve actions or send prompts to the internet.
 - Answers are labeled **unverified model text** in Segmentor. Complex work is still explicitly submitted through the existing separately authorized Kingdom action route and obtains a canonical Kingdom task ID. No automatic complex-task re-routing or permissions can be inferred from model text.
 
+Host telemetry and local inference share the same strict `MemAvailable` parser. Exactly one finite, positive Linux sample is required; missing, duplicate, malformed or overflowing values remain unknown. The Command Center also rejects samples older than the server-provided `staleAfterMs` window rather than displaying stale RAM/CPU values.
+
 ## What is and isn't verified
 
 The source and CI tests can verify access controls, configured/disabled behavior, receipt checking, memory thresholds and an isolated fake executable lifecycle. They **cannot prove** actual `llama-cli` performance, thermal load, desktop responsiveness, Kingdom/DT1 worker failover or power-loss recovery on the target ~4 GiB machine. Those require a real machine and completed benchmark, as tracked in [issue #158](https://github.com/wests-cmd/Centipede-os/issues/158) and the GA gate [#150](https://github.com/wests-cmd/Centipede-os/issues/150).
