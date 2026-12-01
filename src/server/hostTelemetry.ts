@@ -6,6 +6,7 @@
 import { cpus, freemem, platform, totalmem, uptime } from 'node:os';
 import { readFileSync, statfsSync } from 'node:fs';
 import type { ApiRequest, ApiResponse } from './routes';
+import { parseMemAvailableBytes } from './localInferenceBounds';
 
 type CpuSnapshot = { idle: number; total: number; at: number };
 let lastCpu: CpuSnapshot | null = null;
@@ -27,11 +28,10 @@ function cpuMeasurement(): number | null {
 function linuxAvailableMemory(): number | null {
   if (platform() !== 'linux') return null;
   try {
-    const match = /^MemAvailable:\\s+(\\d+) kB$/m.exec(readFileSync('/proc/meminfo', 'utf8'));
-    return match ? Math.round(Number(match[1]) / 1024) : null;
+    const bytes = parseMemAvailableBytes(readFileSync('/proc/meminfo', 'utf8'));
+    return bytes === null ? null : Math.round(bytes / 1048576);
   } catch { return null; }
 }
-
 function serviceVolume(): { totalMiB: number; availableMiB: number } | null {
   try {
     const fs = statfsSync(process.cwd());
