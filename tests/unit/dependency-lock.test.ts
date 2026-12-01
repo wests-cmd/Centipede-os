@@ -7,6 +7,7 @@ const bunLock = readFileSync(new URL('../../bun.lock', import.meta.url), 'utf8')
 describe('known dependency security pins', () => {
   it('keeps node-tar outside the GHSA-25mm-r35j-6hgm affected range', () => {
     expect(packageJson.overrides?.tar).toBe('7.5.21');
+    expect(bunLock).toMatch(/"overrides"\s*:\s*\{\s*"tar"\s*:\s*"7\.5\.21"/);
     expect(bunLock).toContain('"tar": ["tar@7.5.21"');
     expect(bunLock).not.toContain('"tar": ["tar@7.5.23"');
   });
