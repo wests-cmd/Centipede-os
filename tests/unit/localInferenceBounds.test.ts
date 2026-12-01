@@ -3,12 +3,12 @@ import { appendBoundedOutput, cgroupAvailableBytes, parseProcessRssKiB, parseMem
 
 describe('bounded local inference', () => {
   it('parses one finite positive Linux MemAvailable sample for host telemetry and inference', () => {
-    expect(parseMemAvailableBytes('MemTotal: 4096000 kB\\nMemAvailable:\\t2048000 kB\\n')).toBe(2048000 * 1024);
+    expect(parseMemAvailableBytes('MemTotal: 4096000 kB\nMemAvailable:\t2048000 kB\n')).toBe(2048000 * 1024);
     for (const meminfo of [
       '', 'MemTotal: 4096000 kB', 'MemAvailable: 0 kB', 'MemAvailable: -1 kB',
       'MemAvailable: 9007199254740992 kB', 'MemAvailable: 1 MB',
-      'MemAvailable: 100 kB\\nMemAvailable: 200 kB',
-      'MemAvailable: 100 kB\\nMemAvailable: invalid',
+      'MemAvailable: 100 kB\nMemAvailable: 200 kB',
+      'MemAvailable: 100 kB\nMemAvailable: invalid',
     ]) {
       expect(parseMemAvailableBytes(meminfo)).toBeNull();
     }
