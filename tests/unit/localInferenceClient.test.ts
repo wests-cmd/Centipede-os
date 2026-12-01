@@ -1,11 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'bun:test';
 import { localInference } from '../../src/api/localInference';
 
-afterEach(() => vi.unstubAllGlobals());
+const originalFetch = globalThis.fetch;
+afterEach(() => { globalThis.fetch = originalFetch; });
 
 describe('local inference client', () => {
   it('reports unavailable without claiming a model is ready when the host API is absent', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    globalThis.fetch = (async () => { throw new Error('offline'); }) as typeof fetch;
     await expect(localInference.status()).resolves.toMatchObject({
       state: 'unavailable', enabled: false, loaded: false,
     });
@@ -23,29 +24,28 @@ describe('local inference client', () => {
       actionsExecuted: false,
       approvalGranted: false,
     };
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(payload), {
-      status: 200, headers: { 'Content-Type': 'application/json' },
-    }));
-    vi.stubGlobal('fetch', fetchMock);
+    const calls: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ input, init });
+      return new Response(JSON.stringify(payload), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }) as typeof fetch;
 
     await expect(localInference.ask('What is a file?')).resolves.toMatchObject({
       text: 'Unverified local answer', actionsExecuted: false, approvalGranted: false,
     });
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/local-ai/generate', expect.objectContaining({
+    expect(calls).toHaveLength(1);
+    expect(calls[0].input).toBe('/api/v1/local-ai/generate');
+    expect(calls[0].init).toMatchObject({
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Centipede-Owner-Intent': '1',
-      },
+      headers: { 'Content-Type': 'application/json', 'X-Centipede-Owner-Intent': '1' },
       body: JSON.stringify({ prompt: 'What is a file?' }),
-    }));
+    });
   });
 
   it('rejects a response that claims actions or approval', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    globalThis.fetch = (async () => new Response(JSON.stringify({
       text: 'unsafe', source: 'local-cpu-text-only', actionsExecuted: true, approvalGranted: false,
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
-    vi.stubGlobal('fetch', fetchMock);
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
     await expect(localInference.ask('Explain a folder')).rejects.toThrow('Untrusted local model response was rejected.');
   });
 });
