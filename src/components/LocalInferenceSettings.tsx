@@ -44,6 +44,11 @@ export const LocalInferenceSettings: React.FC = () => {
     setAnswer(null);
     try {
       const result = await localInference.ask(question.trim());
+      if (result.model !== status.model || result.modelSha256 !== status.modelSha256 ||
+        result.version !== status.version || result.profile.context !== status.profile?.context ||
+        result.profile.threads !== status.profile?.threads) {
+        throw Error('The local model or runtime changed since the last check. Check the model again before asking.');
+      }
       setAnswer(result);
       setQuestion('');
     } catch (cause) {
@@ -94,11 +99,12 @@ export const LocalInferenceSettings: React.FC = () => {
               {status.model && <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                 <div><dt className="text-slate-500">Installed model</dt><dd className="break-all text-slate-200">{status.model}</dd></div>
                 <div><dt className="text-slate-500">Runtime</dt><dd className="break-all text-slate-200">{status.version || 'Unknown'}</dd></div>
-                <div><dt className="text-slate-500">Model SHA-256</dt><dd className="break-all font-mono text-slate-300">{status.modelSha256 || 'Not verified'}</dd></div>
+                <div><dt className="text-slate-500">Model SHA-256</dt><dd className="break-all font-mono text-slate-300">{status.modelSha256 || 'Not available'}</dd></div>
                 <div><dt className="text-slate-500">Model size</dt><dd className="text-slate-200">{status.modelBytes ? formatMiB(status.modelBytes / 1048576) : 'Not measured'}</dd></div>
                 <div><dt className="text-slate-500">Context / CPU threads</dt><dd className="text-slate-200">{status.profile ? `${status.profile.context} / ${status.profile.threads}` : 'Not configured'}</dd></div>
                 <div><dt className="text-slate-500">Measured peak RSS</dt><dd className="text-slate-200">{status.measuredPeakRssKiB ? formatMiB(status.measuredPeakRssKiB / 1024) : 'Not measured'}</dd></div>
                 <div><dt className="text-slate-500">Available host RAM</dt><dd className="text-slate-200">{formatMiB(status.availableRamMiB)}</dd></div>
+                <div><dt className="text-slate-500">Host binding</dt><dd className="text-slate-200">{status.deviceBinding === 'linux-machine-id-sha256' ? 'OS installation ID matched; not hardware attestation' : 'Not available'}</dd></div>
                 <div><dt className="text-slate-500">Model residency</dt><dd className="text-slate-200">{status.loaded ? 'Loaded' : 'Not loaded; on demand'}</dd></div>
               </dl>}
             </div>
