@@ -72,7 +72,7 @@ if __name__ == '__main__':
         with tempfile.TemporaryDirectory() as directory:
             machine_id = '0123456789abcdef0123456789abcdef'
             path = Path(directory) / 'machine-id'
-            path.write_text(machine_id + '\\n')
+            path.write_text(machine_id + '\n')
             digest = profiles.device_identity_sha256((path,))
             expected = hashlib.sha256(
                 b'centipede-local-inference-device-v1:' + machine_id.encode('ascii')
