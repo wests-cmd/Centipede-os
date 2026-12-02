@@ -18,6 +18,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ adapter, homeVisua
   const [url, setUrl] = useState(adapter.getBaseUrl());
   const [pollInterval, setPollInterval] = useState('3000');
   const [savedMessage, setSavedMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState(() =>
+    adapter.getBaseUrl()
+      ? ''
+      : 'No valid Kingdom endpoint is configured. Use the same-origin Centipede read-only proxy. Remote HTTP URLs must be migrated to HTTPS through the Centipede server.'
+  );
   const [selectedProfile, setSelectedProfile] = useState<CentipedeProfile>('FULL_CENTIPEDE');
   const [profileRec, setProfileRec] = useState<ProfileRecommendation | null>(null);
 
@@ -29,19 +34,35 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ adapter, homeVisua
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    adapter.setBaseUrl(url);
-    void adapter.reconnect();
-    setSavedMessage('Settings applied successfully! Reconnecting to updated API URL...');
-    setTimeout(() => setSavedMessage(''), 4000);
+    setErrorMessage('');
+    setSavedMessage('');
+    try {
+      adapter.setBaseUrl(url);
+      void adapter.reconnect();
+      setSavedMessage('Settings applied successfully! Reconnecting to updated API URL...');
+      setTimeout(() => setSavedMessage(''), 4000);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Enter a valid HTTPS endpoint or a loopback address.');
+    }
   };
 
   const handleReset = () => {
+    setErrorMessage('');
+    setSavedMessage('');
     const defaultUrl = adapter.getDefaultBaseUrl();
     setUrl(defaultUrl);
-    adapter.setBaseUrl(defaultUrl);
-    void adapter.reconnect();
-    setSavedMessage('Reset to default API URL (http://localhost:8000).');
-    setTimeout(() => setSavedMessage(''), 4000);
+    try {
+      adapter.setBaseUrl(defaultUrl);
+      if (!defaultUrl) {
+        setErrorMessage('No valid default Kingdom endpoint is configured. Configure the Centipede server-side proxy or a loopback address.');
+        return;
+      }
+      void adapter.reconnect();
+      setSavedMessage(`Reset to default API URL (${defaultUrl}).`);
+      setTimeout(() => setSavedMessage(''), 4000);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'The default Kingdom endpoint is not valid.');
+    }
   };
 
   return (
@@ -58,6 +79,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ adapter, homeVisua
         <div className="bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 px-4 py-3 rounded-xl text-sm flex items-center space-x-2">
           <CheckCircle2 className="w-5 h-5 text-emerald-400" />
           <span>{savedMessage}</span>
+        </div>
+      )}
+      {errorMessage && (
+        <div id="kingdom-api-endpoint-error" role="alert" aria-live="polite" className="rounded-xl border border-rose-500/50 bg-rose-950/40 px-4 py-3 text-sm text-rose-200">
+          {errorMessage}
         </div>
       )}
 
@@ -187,18 +213,25 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ adapter, homeVisua
 
       <form onSubmit={handleSave} className="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 space-y-6 shadow-xl">
         <div className="space-y-2">
-          <label className="block text-sm font-semibold text-slate-200">
+          <label htmlFor="kingdom-api-endpoint" className="block text-sm font-semibold text-slate-200">
             Kingdom API Endpoint Base URL
           </label>
           <input
+            id="kingdom-api-endpoint"
             type="text"
             value={url}
-            onChange={(e) => setUrl(e.target.value)}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setErrorMessage('');
+              setSavedMessage('');
+            }}
+            aria-invalid={Boolean(errorMessage)}
+            aria-describedby="kingdom-api-endpoint-help kingdom-api-endpoint-error"
             placeholder="http://localhost:8000"
             className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white font-mono text-sm focus:outline-none focus:border-blue-500"
           />
-          <p className="text-xs text-slate-400">
-            The default is Centipede&apos;s same-origin, read-only proxy. Set <span className="font-mono text-slate-300">KINGDOM_API_URL</span> and <span className="font-mono text-slate-300">KINGDOM_API_TOKEN</span> on the Centipede server; credentials are never stored in this browser. The proxy does not forward actions or privileged commands.
+          <p id="kingdom-api-endpoint-help" className="text-xs text-slate-400">
+            The default is Centipede&apos;s same-origin, read-only proxy. Set <span className="font-mono text-slate-300">KINGDOM_API_URL</span> and <span className="font-mono text-slate-300">KINGDOM_API_TOKEN</span> on the Centipede server; credentials are never stored in this browser. Remote HTTP endpoints are rejected and must be migrated to HTTPS on the Centipede server. Remote HTTPS endpoints are not authenticated by this browser client; use only an owner-approved Centipede proxy, not a direct or untrusted Kingdom host.
           </p>
         </div>
 
