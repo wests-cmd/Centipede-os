@@ -1,5 +1,7 @@
+import hashlib
 import importlib.util
 from pathlib import Path
+import tempfile
 import unittest
 
 module = Path(__file__).with_name('benchmark-local-profiles.py')
@@ -61,6 +63,22 @@ class ProfileSweepTests(unittest.TestCase):
         result = profiles.summarize(rows, True)
         self.assertEqual(result['status'], 'MEASURED')
         self.assertTrue(all(row['median_generation_tps'] is None for row in result['profiles']))
+
+
+    def test_host_binding_hashes_machine_id_without_exposing_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            machine_id = '0123456789abcdef0123456789abcdef'
+            path = Path(directory) / 'machine-id'
+            path.write_text(machine_id + '\n')
+            digest = profiles.device_identity_sha256((path,))
+            expected = hashlib.sha256(
+                b'centipede-local-inference-device-v1:' + machine_id.encode('ascii')
+            ).hexdigest()
+            self.assertEqual(digest, expected)
+            self.assertNotEqual(digest, machine_id)
+            path.write_text('0' * 32)
+            with self.assertRaises(RuntimeError):
+                profiles.device_identity_sha256((path,))
 
 
 if __name__ == '__main__':
