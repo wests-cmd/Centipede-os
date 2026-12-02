@@ -158,6 +158,14 @@ if (process.platform === 'linux') {
       receiptData.runtime_version = 'different-runtime';
       await writeFile(receipt, JSON.stringify(receiptData));
       expect((await api('generate', 'POST', { prompt: 'Explain folders' })).status).toBe(503);
+      receiptData.runtime_version = 'fake-test-llama-runtime';
+      receiptData.runtime_sha256 = 'b'.repeat(64);
+      await writeFile(receipt, JSON.stringify(receiptData));
+      expect((await api('status', 'GET')).data.state).toBe('blocked');
+      receiptData.runtime_sha256 = createHash('sha256').update(await readFile(join(temp!, 'fake-llama-cli'))).digest('hex');
+      receiptData.device_id_sha256 = 'c'.repeat(64);
+      await writeFile(receipt, JSON.stringify(receiptData));
+      expect((await api('status', 'GET')).data.state).toBe('blocked');
     });
     it('admits only one concurrent generation, never queues a second CPU job', async () => {
       await configureFakeModel(true);
