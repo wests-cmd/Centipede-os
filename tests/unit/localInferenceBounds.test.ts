@@ -17,8 +17,8 @@ describe('bounded local inference', () => {
     expect(cgroupAvailableBytes(Infinity, 'max', '')).toBeNull();
   });
   it('resolves the current cgroup v2 leaf and every visible ancestor', () => {
-    const proc = '0::/system.slice/centipede.service\\n';
-    const mount = '29 23 0:26 / /sys/fs/cgroup rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup rw\\n';
+    const proc = '0::/system.slice/centipede.service\n';
+    const mount = '29 23 0:26 / /sys/fs/cgroup rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup rw\n';
     expect(cgroupV2AncestorPaths(proc, mount)).toEqual([
       '/sys/fs/cgroup/system.slice/centipede.service',
       '/sys/fs/cgroup/system.slice',
@@ -26,16 +26,17 @@ describe('bounded local inference', () => {
     ]);
   });
   it('maps a mounted cgroup subtree and rejects unsupported or ambiguous layouts', () => {
-    const subtree = '0::/containers/worker\\n';
-    const mount = '29 23 0:26 /containers /run/cgroup rw - cgroup2 cgroup rw\\n';
+    const subtree = '0::/containers/worker\n';
+    const mount = '29 23 0:26 /containers /run/cgroup rw - cgroup2 cgroup rw\n';
     expect(cgroupV2AncestorPaths(subtree, mount)).toEqual([
       '/run/cgroup/worker', '/run/cgroup',
     ]);
-    expect(cgroupV2AncestorPaths('5:memory:/system.slice/worker\\n', mount)).toBeNull();
-    expect(cgroupV2AncestorPaths('0::/containers/../host\\n', mount)).toBeNull();
+    expect(cgroupV2AncestorPaths('5:memory:/system.slice/worker\n', mount)).toBeNull();
+    expect(cgroupV2AncestorPaths('0::/containers/../host\n', mount)).toBeNull();
     expect(cgroupV2AncestorPaths(subtree, '')).toBeNull();
-    expect(cgroupV2AncestorPaths('1:cpu:/user.slice\\n', '')).toEqual([]);
-    const ambiguous = mount + '30 23 0:27 /containers /other/cgroup rw - cgroup2 cgroup rw\\n';
+    expect(cgroupV2AncestorPaths('1:cpu:/user.slice\n', '')).toEqual([]);
+    expect(cgroupV2AncestorPaths('', mount)).toBeNull();
+    const ambiguous = mount + '30 23 0:27 /containers /other/cgroup rw - cgroup2 cgroup rw\n';
     expect(cgroupV2AncestorPaths(subtree, ambiguous)).toBeNull();
   });
   it('uses the tightest finite leaf or ancestor memory headroom', () => {
