@@ -51,7 +51,7 @@ def device_identity_sha256(paths=('/etc/machine-id', '/var/lib/dbus/machine-id')
             continue
         if re.fullmatch(r'[0-9a-f]{32}', machine_id) and machine_id != '0' * 32:
             return hashlib.sha256(
-                b'centipede-local-inference-device-v1\\0' + machine_id.encode('ascii')
+                b'centipede-local-inference-device-v1:' + machine_id.encode('ascii')
             ).hexdigest()
     raise RuntimeError('A valid Linux machine-id is required for a host-bound receipt.')
 
@@ -161,7 +161,7 @@ def main():
               'contexts': list(CONTEXTS), 'threads': list(THREADS), 'repeats': REPEATS,
               'limits': {'max_run_seconds': args.timeout, 'rss_limit_kib': RSS_LIMIT_KIB,
                          'cpu_only': True, 'min_live_free_bytes': 512 * 1024**2},
-              'notes': 'Max RSS is process-specific; swap counters are system-wide. Missing generation timings are null. No profile auto-install.',
+              'notes': 'Max RSS is process-specific; swap counters are system-wide. Missing generation timings are null. Host ID is hashed local metadata, not hardware attestation. No profile auto-install.',
               'results': []}
     receipt = args.output / 'receipt.json'
     try:
