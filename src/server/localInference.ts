@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import type { ApiRequest, ApiResponse } from './routes';
-import { cgroupAvailableBytes, appendBoundedOutput, parseProcessRssKiB } from './localInferenceBounds';
+import { cgroupV2AncestorPaths, effectiveCgroupAvailableBytes, appendBoundedOutput, parseProcessRssKiB } from './localInferenceBounds';
 
 const PREFIX = '/api/v1/local-ai';
 const MIN_AVAILABLE_BYTES = 1536 * 1024 * 1024;
@@ -56,14 +56,28 @@ function chosenProfile(): Profile | null {
 async function availableRam(): Promise<number | null> {
   try {
     const host = memAvailableBytes(await readFile('/proc/meminfo', 'utf8'));
-    // A container may expose a finite v2 budget rather than the entire host.
-    // This observes the visible cgroup root, not every possible nested limit.
-    let limit: string;
-    try { limit = await readFile('/sys/fs/cgroup/memory.max', 'utf8'); }
-    catch (error: any) { return error?.code === 'ENOENT' ? host : null; }
-    if (limit.trim() === 'max') return host;
-    const usage = await readFile('/sys/fs/cgroup/memory.current', 'utf8');
-    return cgroupAvailableBytes(host, limit, usage);
+    if (host === null) return null;
+    const [procCgroup, mountInfo] = await Promise.all([
+      readFile('/proc/self/cgroup', 'utf8'),
+      readFile('/proc/self/mountinfo', 'utf8'),
+    ]);
+    const directories = cgroupV2AncestorPaths(procCgroup, mountInfo);
+    if (directories === null) return null;
+    const readings: Array<{ limit: string; usage: string }> = [];
+    for (const directory of directories) {
+      let limit: string;
+      try { limit = await readFile(join(directory, 'memory.max'), 'utf8'); }
+      catch (error: any) {
+        if (error?.code === 'ENOENT') continue;
+        return null;
+      }
+      if (limit.trim() === 'max') continue;
+      let usage: string;
+      try { usage = await readFile(join(directory, 'memory.current'), 'utf8'); }
+      catch { return null; }
+      readings.push({ limit, usage });
+    }
+    return effectiveCgroupAvailableBytes(host, readings);
   } catch { return null; }
 }
 
