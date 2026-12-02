@@ -19,6 +19,7 @@ describe('local inference client', () => {
       observedRssKiB: 50_000,
       model: 'fixture.gguf',
       modelSha256: 'a'.repeat(64),
+      version: 'fixture-runtime',
       profile: { context: 512, threads: 1 },
       source: 'local-cpu-text-only',
       actionsExecuted: false,
@@ -49,3 +50,23 @@ describe('local inference client', () => {
     await expect(localInference.ask('Explain a folder')).rejects.toThrow('Untrusted local model response was rejected.');
   });
 });
+
+  it('rejects a ready status without host binding and measured identity', async () => {
+    globalThis.fetch = (async () => new Response(JSON.stringify({
+      state: 'ready', enabled: true, loaded: false, reason: 'ready',
+      model: 'fixture.gguf', modelSha256: 'a'.repeat(64), modelBytes: 4096,
+      version: 'fixture-runtime', profile: { context: 512, threads: 1 },
+      measuredPeakRssKiB: 50000, availableRamMiB: 2048,
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
+    await expect(localInference.status()).resolves.toMatchObject({ state: 'unavailable', enabled: false });
+  });
+
+  it('rejects malformed or oversized model answer receipts', async () => {
+    globalThis.fetch = (async () => new Response(JSON.stringify({
+      text: 'x'.repeat(12 * 1024 + 1), durationMs: 20, observedRssKiB: 50000,
+      model: 'fixture.gguf', modelSha256: 'a'.repeat(64), version: 'fixture-runtime',
+      profile: { context: 512, threads: 1 }, source: 'local-cpu-text-only',
+      actionsExecuted: false, approvalGranted: false,
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
+    await expect(localInference.ask('Explain a folder')).rejects.toThrow('Untrusted local model response was rejected.');
+  });
