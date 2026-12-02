@@ -31,8 +31,33 @@ type Status = {
   modelBytes?: number;
   measuredPeakRssKiB?: number;
   availableRamMiB?: number;
+  deviceBinding?: typeof DEVICE_BINDING;
 };
-type Verified = { status: Status; cli: string; model: string; maxRssKiB: number };
+type Verified = {
+  status: Status; cli: string; model: string; maxRssKiB: number;
+  runtimeSha256: string; deviceIdSha256: string;
+  modelBytes: number; modelMtimeMs: number; modelIno: number;
+};
+
+const DEVICE_ID_PATHS = ['/etc/machine-id', '/var/lib/dbus/machine-id'] as const;
+const DEVICE_BINDING = 'linux-machine-id-sha256' as const;
+
+/** Host-installation binding only; this is not hardware attestation. */
+export async function deviceIdentitySha256(
+  paths: readonly string[] = DEVICE_ID_PATHS,
+): Promise<string | null> {
+  for (const path of paths) {
+    try {
+      const machineId = (await readFile(path, 'utf8')).trim().toLowerCase();
+      if (!/^[0-9a-f]{32}$/.test(machineId) || /^0+$/.test(machineId)) continue;
+      return createHash('sha256')
+        .update('centipede-local-inference-device-v1\\0')
+        .update(machineId, 'utf8')
+        .digest('hex');
+    } catch { /* Try the conventional fallback path; never expose the raw ID. */ }
+  }
+  return null;
+}
 
 export function memAvailableBytes(raw: string): number | null {
   const result = raw.match(/^MemAvailable:\s*(\d+)\s+kB$/m);
@@ -98,9 +123,13 @@ async function digestFile(path: string): Promise<string> {
 
 export function verifiedPeakRss(
   receipt: any, digest: string, bytes: number, version: string, selected: Profile,
+  runtimeSha256: string, deviceIdSha256: string,
 ): number | null {
-  if (receipt?.schema !== 1 || receipt?.state !== 'completed' || receipt?.runtime !== 'llama-cli' ||
+  if (receipt?.schema !== 2 || receipt?.state !== 'completed' || receipt?.runtime !== 'llama-cli' ||
+    receipt.device_binding !== DEVICE_BINDING ||
     receipt.model_sha256 !== digest || receipt.model_bytes !== bytes || receipt.runtime_version !== version ||
+    receipt.runtime_sha256 !== runtimeSha256 || receipt.device_id_sha256 !== deviceIdSha256 ||
+    !/^[0-9a-f]{64}$/.test(runtimeSha256) || !/^[0-9a-f]{64}$/.test(deviceIdSha256) ||
     !Array.isArray(receipt.results) || receipt.results.length !== 12) return null;
   const samples = new Set<string>();
   let peak = 0;
@@ -123,7 +152,7 @@ async function verifiedConfiguration(): Promise<{ status: Status } | Verified> {
   const enabled = process.env.CENTIPEDE_LOCAL_AI_ENABLED === '1';
   const result: Status = {
     state: enabled ? 'not_configured' : 'disabled', enabled, loaded: false,
-    reason: enabled ? 'Requires an installed model, runtime and matching completed CPU benchmark.' :
+    reason: enabled ? 'Requires an installed model, runtime and a matching host-bound local benchmark receipt.' :
       'Offline AI has not been enabled by the owner.',
   };
   if (!enabled) return { status: result };
@@ -164,29 +193,38 @@ async function verifiedConfiguration(): Promise<{ status: Status } | Verified> {
     if (modelBefore.size !== modelAfter.size || modelBefore.mtimeMs !== modelAfter.mtimeMs ||
       modelBefore.ino !== modelAfter.ino) throw new Error('Model changed during validation.');
     await access(cli, constants.X_OK);
+    const runtimeBefore = await stat(cli);
+    const runtimeSha256 = await digestFile(cli);
     const runtime = await execFile(cli, ['--version'], {
       timeout: 4000, maxBuffer: 8192, env: { PATH: '/usr/bin:/bin', LANG: 'C', LC_ALL: 'C' },
     });
+    const runtimeAfter = await stat(cli);
+    if (runtimeBefore.size !== runtimeAfter.size || runtimeBefore.mtimeMs !== runtimeAfter.mtimeMs ||
+      runtimeBefore.ino !== runtimeAfter.ino) throw new Error('Runtime changed during validation.');
     const version = (runtime.stdout + runtime.stderr).trim().slice(0, 300);
     if (!version) throw new Error('Unknown runtime version.');
+    const deviceIdSha256 = await deviceIdentitySha256();
+    if (deviceIdSha256 === null) throw new Error('Linux machine identity is unavailable.');
     const receiptStat = await stat(receiptFile);
     if (receiptStat.size > 64 * 1024 || receiptStat.size <= 0)
       throw new Error('Invalid benchmark receipt size.');
     const receipt = JSON.parse(await readFile(receiptFile, 'utf8'));
-    const peak = verifiedPeakRss(receipt, hash, modelBefore.size, version, profile);
-    if (peak === null) throw new Error('Missing verified benchmark measurements.');
+    const peak = verifiedPeakRss(receipt, hash, modelBefore.size, version, profile, runtimeSha256, deviceIdSha256);
+    if (peak === null) throw new Error('Missing matching model/runtime/host benchmark measurements.');
     if (!memoryAdmitted(available, peak)) throw new Error('Insufficient measured memory reserve.');
-    return { cli, model, maxRssKiB: peak, status: {
-      state: generating ? 'busy' : 'ready',
-      reason: generating ? 'A local response is currently generating.' :
-        'Model is verified and eligible for one offline, read-only question.',
-      enabled, loaded: false, profile, model: basename(model), modelSha256: hash,
-      modelBytes: modelBefore.size, measuredPeakRssKiB: peak,
-      availableRamMiB: result.availableRamMiB, version,
-    } };
+    return { cli, model, maxRssKiB: peak, runtimeSha256, deviceIdSha256,
+      modelBytes: modelBefore.size, modelMtimeMs: modelBefore.mtimeMs, modelIno: modelBefore.ino,
+      status: {
+        state: generating ? 'busy' : 'ready',
+        reason: generating ? 'A local response is currently generating.' :
+          'Model and runtime match a host-bound local benchmark receipt. This is metadata, not hardware attestation.',
+        enabled, loaded: false, profile, model: basename(model), modelSha256: hash,
+        modelBytes: modelBefore.size, measuredPeakRssKiB: peak,
+        availableRamMiB: result.availableRamMiB, version, deviceBinding: DEVICE_BINDING,
+      } };
   } catch {
     return { status: { ...result, state: 'blocked',
-      reason: 'Model/runtime path, permissions, runtime version, GGUF digest, benchmark or memory validation failed. Check local setup.' } };
+      reason: 'Model/runtime path, permissions, model/runtime digest, host binding, benchmark or memory validation failed. Check local setup.' } };
   }
 }
 
@@ -202,6 +240,12 @@ async function runModel(verified: Verified, prompt: string): Promise<{ text: str
       '-t', String(profile.threads), '-tb', String(profile.threads), '-ngl', '0',
       '-n', '128', '--single-turn', '--simple-io', '--no-display-prompt', '--fit', 'off'];
     // Validation hashes the model and can take time; sample again before load.
+    const [currentRuntimeDigest, currentDeviceDigest, currentModelStat] = await Promise.all([
+      digestFile(verified.cli), deviceIdentitySha256(), stat(verified.model),
+    ]);
+    if (currentRuntimeDigest !== verified.runtimeSha256 || currentDeviceDigest !== verified.deviceIdSha256 ||
+      currentModelStat.size !== verified.modelBytes || currentModelStat.mtimeMs !== verified.modelMtimeMs ||
+      currentModelStat.ino !== verified.modelIno) throw new Error('Local model, runtime or host identity changed before spawn.');
     if (!memoryAdmitted(await availableRam(), verified.maxRssKiB))
       throw new Error('Available memory fell below the model admission threshold.');
     const start = Date.now();
@@ -313,7 +357,7 @@ export async function handleLocalInference(req: ApiRequest): Promise<ApiResponse
     const generated = await runModel(verified, data.prompt.trim());
     return { status: 200, data: {
       ...generated, model: verified.status.model, modelSha256: verified.status.modelSha256,
-      profile: verified.status.profile, source: 'local-cpu-text-only',
+      profile: verified.status.profile, version: verified.status.version, source: 'local-cpu-text-only',
       actionsExecuted: false, approvalGranted: false,
     } };
   } catch {
