@@ -65,9 +65,6 @@ class ProfileSweepTests(unittest.TestCase):
         self.assertTrue(all(row['median_generation_tps'] is None for row in result['profiles']))
 
 
-if __name__ == '__main__':
-    unittest.main()
-
     def test_host_binding_hashes_machine_id_without_exposing_it(self):
         with tempfile.TemporaryDirectory() as directory:
             machine_id = '0123456789abcdef0123456789abcdef'
@@ -82,3 +79,7 @@ if __name__ == '__main__':
             path.write_text('0' * 32)
             with self.assertRaises(RuntimeError):
                 profiles.device_identity_sha256((path,))
+
+
+if __name__ == '__main__':
+    unittest.main()
