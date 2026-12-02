@@ -22,9 +22,9 @@ The tool keeps inference CPU-only (`-ngl 0`), 1 or 2 threads, 128 generated toke
 
 ## Interpreting results
 
-`receipt.json` includes model SHA-256, runtime version, each profile's context, threads, wall-clock seconds, process peak RSS, system-wide swap deltas, and **generation tokens/s only when llama-cli emits an unambiguous timing line**. Missing timings are `null`, not guesses. Swapping may be caused by another process, so it is a conservative stop condition, not proof the AI alone caused it.
+Schema-2 `receipt.json` includes model SHA-256/bytes, exact runtime binary SHA-256/version, a hash of the Linux OS installation ID, each profile's context/threads, wall-clock seconds, process peak RSS, system-wide swap deltas, and **generation tokens/s only when llama-cli emits an unambiguous timing line**. The host ID is hashed locally and the raw machine-id is never written to the receipt. Missing timings are `null`, not guesses. Swapping may be caused by another process, so it is a conservative stop condition, not proof the AI alone caused it.
 
-Even a successful `MEASURED` receipt is **not permission** to load models in production, automatically route work, execute shell commands, or grant AI tools. Human evaluation must check accuracy, latency, and system responsiveness. A 0.5B model should only be considered for narrow support tasks; autonomous coding, destructive file operations, and security decisions remain under Kingdom with independent policy/authorization.
+Even a successful `MEASURED` receipt is unsigned local metadata, not hardware attestation and **not permission** to load models in production, automatically route work, execute shell commands, or grant AI tools. It is bound to the model/runtime digests and OS installation ID to prevent accidental cross-host reuse; a local administrator can still forge or copy it. Human evaluation must check accuracy, latency, and system responsiveness. A 0.5B model should only be considered for narrow support tasks; autonomous coding, destructive file operations, and security decisions remain under Kingdom with independent policy/authorization.
 
 ## Follow-on integration gates
 
