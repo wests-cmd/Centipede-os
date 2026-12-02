@@ -96,14 +96,14 @@ describe('local CPU-only model admission', () => {
       { context: 512, threads: 1 }, runtimeSha, 'f'.repeat(64))).toBeNull();
     expect(verifiedPeakRss({ ...sample, state: 'running' }, digest, 4096,
       'fake-test-llama-runtime', { context: 512, threads: 1 }, runtimeSha, deviceSha)).toBeNull();
-    const duplicate = makeReceipt(digest, 4096);
+    const duplicate = makeReceipt(digest, 4096, runtimeSha, deviceSha);
     duplicate.results[1] = { ...duplicate.results[0] };
     expect(verifiedPeakRss(duplicate, digest, 4096, 'fake-test-llama-runtime',
-      { context: 1024, threads: 2 })).toBeNull();
-    const swapped = makeReceipt(digest, 4096);
+      { context: 1024, threads: 2 }, runtimeSha, deviceSha)).toBeNull();
+    const swapped = makeReceipt(digest, 4096, runtimeSha, deviceSha);
     swapped.results[0].swap_delta.pswpout = 1;
     expect(verifiedPeakRss(swapped, digest, 4096, 'fake-test-llama-runtime',
-      { context: 512, threads: 1 })).toBeNull();
+      { context: 512, threads: 1 }, runtimeSha, deviceSha)).toBeNull();
   });
 
 
@@ -111,7 +111,8 @@ describe('local CPU-only model admission', () => {
     if (process.platform !== 'linux') return;
     const digest = await deviceIdentitySha256();
     expect(digest).toMatch(/^[0-9a-f]{64}$/);
-    expect(digest).not.toBe((await readFile('/etc/machine-id', 'utf8')).trim());
+    const raw = await readFile('/etc/machine-id', 'utf8').catch(() => readFile('/var/lib/dbus/machine-id', 'utf8'));
+    expect(digest).not.toBe(raw.trim());
   });
 
   it('fails closed when disabled, unconfigured or invoked from a remote socket', async () => {
@@ -137,7 +138,7 @@ if (process.platform === 'linux') {
       expect(ready.data).toMatchObject({
         state: 'ready', enabled: true, loaded: false, model: 'tiny-fixture.gguf',
         profile: { context: 512, threads: 1 }, measuredPeakRssKiB: 50_000,
-      deviceBinding: 'linux-machine-id-sha256',
+        deviceBinding: 'linux-machine-id-sha256',
       });
       const result = await api('generate', 'POST', { prompt: 'Explain folders' });
       expect(result.status).toBe(200);
