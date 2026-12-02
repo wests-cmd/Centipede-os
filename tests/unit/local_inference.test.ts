@@ -4,7 +4,7 @@ import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apiRouter } from '../../src/server/routes';
-import { memAvailableBytes, memoryAdmitted, verifiedPeakRss } from '../../src/server/localInference';
+import { deviceIdentitySha256, memAvailableBytes, memoryAdmitted, verifiedPeakRss } from '../../src/server/localInference';
 
 const vars = [
   'CENTIPEDE_LOCAL_AI_ENABLED', 'CENTIPEDE_LOCAL_AI_PROFILE', 'CENTIPEDE_LOCAL_AI_MODELS_DIR',
@@ -18,8 +18,10 @@ const api = (path: 'status' | 'generate', method: 'GET' | 'POST', body?: object,
   });
 let temp: string | undefined;
 
-const makeReceipt = (digest: string, size: number) => ({
-  schema: 1, state: 'completed', runtime: 'llama-cli',
+const makeReceipt = (digest: string, size: number, runtimeSha256: string, deviceIdSha256: string) => ({
+  schema: 2, state: 'completed', runtime: 'llama-cli',
+  device_binding: 'linux-machine-id-sha256', device_id_sha256: deviceIdSha256,
+  runtime_sha256: runtimeSha256,
   model_sha256: digest, model_bytes: size, runtime_version: 'fake-test-llama-runtime',
   contexts: [512, 1024], threads: [1, 2], repeats: 3,
   results: [512, 1024].flatMap(context => [1, 2].flatMap(threads =>
@@ -46,8 +48,11 @@ async function configureFakeModel(delay = false) {
     'printf "This is an unverified offline explanation from a fake test model.\\n"\n',
     { mode: 0o755 });
   await chmod(cli, 0o755);
+  const runtimeSha256 = createHash('sha256').update(await readFile(cli)).digest('hex');
+  const deviceIdSha256 = await deviceIdentitySha256();
+  if (!deviceIdSha256) throw new Error('CI host machine-id is required for the host-bound receipt test.');
   const receipt = join(temp, 'receipt.json');
-  await writeFile(receipt, JSON.stringify(makeReceipt(digest, bytes.length)), { mode: 0o600 });
+  await writeFile(receipt, JSON.stringify(makeReceipt(digest, bytes.length, runtimeSha256, deviceIdSha256)), { mode: 0o600 });
   process.env.CENTIPEDE_LOCAL_AI_ENABLED = '1';
   process.env.CENTIPEDE_LOCAL_AI_MODELS_DIR = dir;
   process.env.CENTIPEDE_LOCAL_AI_MODEL = model;
@@ -79,13 +84,18 @@ describe('local CPU-only model admission', () => {
     expect(memoryAdmitted(3 * 1024 ** 3, 2_000_000)).toBe(false);
   });
   it('rejects incomplete, swapped, tampered or duplicate benchmark receipts', () => {
-    const digest = 'a'.repeat(64), sample = makeReceipt(digest, 4096);
+    const digest = 'a'.repeat(64), runtimeSha = 'b'.repeat(64), deviceSha = 'c'.repeat(64);
+    const sample = makeReceipt(digest, 4096, runtimeSha, deviceSha);
     expect(verifiedPeakRss(sample, digest, 4096, 'fake-test-llama-runtime',
-      { context: 512, threads: 1 })).toBe(50000);
-    expect(verifiedPeakRss(sample, 'b'.repeat(64), 4096, 'fake-test-llama-runtime',
-      { context: 512, threads: 1 })).toBeNull();
+      { context: 512, threads: 1 }, runtimeSha, deviceSha)).toBe(50000);
+    expect(verifiedPeakRss(sample, 'd'.repeat(64), 4096, 'fake-test-llama-runtime',
+      { context: 512, threads: 1 }, runtimeSha, deviceSha)).toBeNull();
+    expect(verifiedPeakRss(sample, digest, 4096, 'fake-test-llama-runtime',
+      { context: 512, threads: 1 }, 'e'.repeat(64), deviceSha)).toBeNull();
+    expect(verifiedPeakRss(sample, digest, 4096, 'fake-test-llama-runtime',
+      { context: 512, threads: 1 }, runtimeSha, 'f'.repeat(64))).toBeNull();
     expect(verifiedPeakRss({ ...sample, state: 'running' }, digest, 4096,
-      'fake-test-llama-runtime', { context: 512, threads: 1 })).toBeNull();
+      'fake-test-llama-runtime', { context: 512, threads: 1 }, runtimeSha, deviceSha)).toBeNull();
     const duplicate = makeReceipt(digest, 4096);
     duplicate.results[1] = { ...duplicate.results[0] };
     expect(verifiedPeakRss(duplicate, digest, 4096, 'fake-test-llama-runtime',
@@ -95,6 +105,15 @@ describe('local CPU-only model admission', () => {
     expect(verifiedPeakRss(swapped, digest, 4096, 'fake-test-llama-runtime',
       { context: 512, threads: 1 })).toBeNull();
   });
+
+
+  it('hashes the OS installation identity without returning the raw machine-id', async () => {
+    if (process.platform !== 'linux') return;
+    const digest = await deviceIdentitySha256();
+    expect(digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(digest).not.toBe((await readFile('/etc/machine-id', 'utf8')).trim());
+  });
+
   it('fails closed when disabled, unconfigured or invoked from a remote socket', async () => {
     expect((await api('status', 'GET')).data).toMatchObject({ state: 'disabled', enabled: false });
     expect((await api('generate', 'POST', { prompt: 'Explain files' })).status).toBe(503);
@@ -118,6 +137,7 @@ if (process.platform === 'linux') {
       expect(ready.data).toMatchObject({
         state: 'ready', enabled: true, loaded: false, model: 'tiny-fixture.gguf',
         profile: { context: 512, threads: 1 }, measuredPeakRssKiB: 50_000,
+      deviceBinding: 'linux-machine-id-sha256',
       });
       const result = await api('generate', 'POST', { prompt: 'Explain folders' });
       expect(result.status).toBe(200);
