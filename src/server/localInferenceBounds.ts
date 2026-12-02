@@ -25,6 +25,7 @@ function safeAbsolutePath(value: string): boolean {
 export function cgroupV2AncestorPaths(procCgroup: string, mountInfo: string): string[] | null {
   if (typeof procCgroup !== 'string' || typeof mountInfo !== 'string') return null;
   const rows = procCgroup.split(/\r?\n/).filter(Boolean);
+  if (rows.length === 0) return null;
   const v1Memory = rows.some((row) => {
     const fields = row.split(':');
     return fields.length === 3 && fields[1].split(',').includes('memory');
@@ -50,7 +51,7 @@ export function cgroupV2AncestorPaths(procCgroup: string, mountInfo: string): st
     const root = posix.normalize(decodedRoot);
     const mountPoint = posix.normalize(decodedMount);
     if (root !== '/' && groupPath !== root &&
-        !groupPath.startsWith((root.endsWith('/') ? root : root + '/') )) continue;
+        !groupPath.startsWith(root + '/')) continue;
     const relative = posix.relative(root, groupPath);
     if (relative === '..' || relative.startsWith('../') || posix.isAbsolute(relative)) continue;
     const base = posix.resolve(mountPoint, relative || '.');
