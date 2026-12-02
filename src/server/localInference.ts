@@ -51,7 +51,7 @@ export async function deviceIdentitySha256(
       const machineId = (await readFile(path, 'utf8')).trim().toLowerCase();
       if (!/^[0-9a-f]{32}$/.test(machineId) || /^0+$/.test(machineId)) continue;
       return createHash('sha256')
-        .update('centipede-local-inference-device-v1\\0')
+        .update('centipede-local-inference-device-v1:')
         .update(machineId, 'utf8')
         .digest('hex');
     } catch { /* Try the conventional fallback path; never expose the raw ID. */ }
