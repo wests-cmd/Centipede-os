@@ -38,6 +38,8 @@
     "vitest": "^5.1.1"
   },
   "overrides": {
+    "cross-spawn": "7.1.2",
+    "minimatch": "11.0.19",
     "tar": "8.0.4"
   }
 }
