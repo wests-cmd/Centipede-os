@@ -43,6 +43,12 @@ jobs:
             exit 1
           fi
 
+      - name: Emit generated lockfile for verified repository update
+        run: |
+          echo 'CENTIPEDE_BUN_LOCK_BEGIN'
+          cat bun.lock
+          echo 'CENTIPEDE_BUN_LOCK_END'
+
       - name: Upload Bun-generated lockfile
         uses: actions/upload-artifact@v4
         with:
