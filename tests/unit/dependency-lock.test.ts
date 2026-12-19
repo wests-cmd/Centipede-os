@@ -4,13 +4,25 @@ import { readFileSync } from 'node:fs';
 
 const packageJson = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 const bunLock = readFileSync(new URL('../../bun.lock', import.meta.url), 'utf8');
+const parsedLock = JSON.parse(bunLock.replace(/,\s*([}\]])/g, '$1'));
+
+const dependencyPins = {
+  'cross-spawn': '7.1.2',
+  minimatch: '11.0.19',
+  tar: '8.0.4',
+} as const;
 
 describe('known dependency security pins', () => {
-  it('keeps node-tar on the reviewed patched 8.0.4 release', () => {
-    const parsedLock = JSON.parse(bunLock.replace(/,\\s*([}\\]])/g, '$1'));
-    expect(packageJson.overrides?.tar).toBe('8.0.4');
-    expect(parsedLock.overrides?.tar).toBe('8.0.4');
-    expect(bunLock).toContain('"tar": ["tar@8.0.4"');
-    expect(bunLock).not.toMatch(/tar@7\\.5\\.(?:2[2-9]|[3-9]\\d)/);
+  for (const [packageName, version] of Object.entries(dependencyPins)) {
+    it('keeps ' + packageName + ' on reviewed patched version ' + version, () => {
+      expect(packageJson.overrides?.[packageName]).toBe(version);
+      expect(parsedLock.overrides?.[packageName]).toBe(version);
+      expect(parsedLock.packages?.[packageName]?.[0]).toBe(packageName + '@' + version);
+    });
+  }
+
+  it('does not retain the previously vulnerable cross-spawn or minimatch resolutions', () => {
+    expect(bunLock).not.toContain('"cross-spawn@7.1.0"');
+    expect(bunLock).not.toContain('"minimatch@11.0.9"');
   });
 });
