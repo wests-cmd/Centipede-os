@@ -45,6 +45,9 @@ test -x "$BUILD/config/includes.chroot/usr/local/bin/centipede-native-assistant"
 chmod 0755 "$BUILD/config/includes.chroot/usr/local/bin/centipede-native-speech"
 test -x "$BUILD/config/includes.chroot/usr/local/bin/centipede-native-speech"
 
+install -m 0755 "$ROOT/scripts/centipede-system-tools.py" "$BUILD/config/includes.chroot/usr/local/bin/centipede-system-tools"
+test -x "$BUILD/config/includes.chroot/usr/local/bin/centipede-system-tools"
+
 cd "$BUILD"
 lb config \
   --mode debian \
