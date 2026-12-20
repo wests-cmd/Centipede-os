@@ -5,10 +5,10 @@ on:
     branches:
       - main
       - 'jules-*'
+  # Stacked PRs are product changes too; do not skip the full suite because
+  # their base is another reviewed development branch rather than main.
   pull_request:
-    branches:
-      - main
-      - feat/segmentor-native-foundation-20261126
+    types: [opened, synchronize, reopened, ready_for_review]
 
 jobs:
   local-inference-harness:

@@ -40,8 +40,7 @@ export const Terminal: React.FC<TerminalProps> = ({ adapter }) => {
           output = `Available Commands:
   help               - Show this help message
   status             - Get Kingdom runtime engine status
-  start              - Start Kingdom runtime engine
-  stop               - Stop Kingdom runtime engine
+  start / stop       - Use the authenticated Kingdom owner console (not this read-only diagnostic shell)
   knights            - List active swarm knights
   models             - Get AI models health
   tasks              - List tracked tasks
@@ -56,13 +55,11 @@ export const Terminal: React.FC<TerminalProps> = ({ adapter }) => {
           break;
 
         case 'start':
-          const startRes = await adapter.start_runtime();
-          output = JSON.stringify(startRes, null, 2);
+          output = 'Use the authenticated Kingdom owner console to start the runtime. This diagnostic shell is read-only.';
           break;
 
         case 'stop':
-          const stopRes = await adapter.stop_runtime();
-          output = JSON.stringify(stopRes, null, 2);
+          output = 'Use the authenticated Kingdom owner console to stop the runtime. This diagnostic shell is read-only.';
           break;
 
         case 'knights':
