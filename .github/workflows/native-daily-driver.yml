@@ -1,0 +1,38 @@
+name: Native daily-driver real application acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packaging/live-build/**'
+      - 'scripts/test_native_daily_driver.py'
+      - '.github/workflows/native-daily-driver.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packaging/live-build/**'
+      - 'scripts/test_native_daily_driver.py'
+      - '.github/workflows/native-daily-driver.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  debian-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Build disposable signed Debian package fixture
+        run: |
+          docker build -t centipede-native-daily-driver - <<'DOCKER'
+          FROM debian:bookworm-slim
+          RUN apt-get update && apt-get install -y --no-install-recommends python3 xfwm4 xfce4-terminal thunar xfce4-settings xfconf dbus-x11 xvfb xauth xdotool wmctrl x11-utils fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+          RUN useradd --create-home --uid 10001 tester
+          USER tester
+          ENV HOME=/home/tester LC_ALL=C.UTF-8 CENTIPEDE_NATIVE_FIXTURE=1
+          WORKDIR /home/tester
+          DOCKER
+      - name: Exercise real native apps without networking or assistant
+        run: |
+          docker run --rm --network none --memory 768m --cpus 2 --pids-limit 256 \
+            -v "$PWD:/repo:ro" centipede-native-daily-driver \
+            dbus-run-session -- xvfb-run -a -s "-screen 0 1024x768x24" python3 -B /repo/scripts/test_native_daily_driver.py -v

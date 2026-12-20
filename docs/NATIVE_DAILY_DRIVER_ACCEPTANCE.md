@@ -1,0 +1,5 @@
+# Native daily-driver acceptance
+
+This original Centipede acceptance fixture tests Debian Bookworm's actual XFCE window manager, terminal, Thunar file manager and XFCE settings manager in a disposable non-root container with no network and no Chromium, Segmentor or Kingdom. The terminal runs a fixed benign command that writes a receipt; GUI keyboard interaction opens Thunar's create-folder dialog and verifies the directory exists; the terminal is refocused after opening native settings. No physical hardware or user's files are accessed. The X11 fixture is not a booted ISO and does not prove the native menu, mouse-only accessibility, drivers, installation, rollback or remote access. Those remain separate gates.
+
+The test uses packaged applications rather than the xterm/Openbox stand-ins used by the existing native quick action acceptance suite. It is intentionally separate from active ISO builds to avoid invalidating their candidate commits. Run the new workflow before integrating. A failure is a blocker to the new test gate; do not silently skip missing tools or accept process creation as proof of a file operation.
