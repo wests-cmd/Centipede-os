@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Centipede Dashboard
+Comment=Open the optional Segmentor and Kingdom interface
+Exec=/usr/local/bin/centipede-desktop
+Icon=applications-system
+Terminal=false
+Categories=Utility;
+StartupNotify=false
