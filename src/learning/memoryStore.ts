@@ -44,20 +44,7 @@ export class MemoryStore {
 
     this.localEntries.set(memoryId, fullEntry);
 
-    // Sync with Kingdom memory if online
-    if (this.adapter.getConnectionState() === 'CONNECTED' && entry.trustLevel !== 'EXTERNAL_SOURCE') {
-      try {
-        await this.adapter.add_memory(entry.content, {
-          memoryId,
-          type: entry.type,
-          trustLevel: entry.trustLevel,
-          scope: entry.scope,
-          projectId: entry.projectId,
-        });
-      } catch (e) {
-        // Kingdom sync optional
-      }
-    }
+    // This is a local session record. Never silently send it to an upstream registry.
 
     return fullEntry;
   }
@@ -92,14 +79,6 @@ export class MemoryStore {
       result.push(e);
     }
     return result;
-    const results: MemoryEntry[] = [];
-    for (const entry of this.localEntries.values()) {
-      if (entry.lifecycle !== 'ACTIVE') continue;
-      if (scope && entry.scope !== scope) continue;
-      if (projectId && entry.projectId !== projectId) continue;
-      results.push(entry);
-    }
-    return results;
   }
 
   public getMemory(memoryId: string): MemoryEntry | undefined {

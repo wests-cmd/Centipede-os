@@ -11,7 +11,7 @@ export const Terminal: React.FC<TerminalProps> = ({ adapter }) => {
   const [history, setHistory] = useState<Array<{ command: string; output: string; time: string }>>([
     {
       command: 'welcome',
-      output: 'Centipede OS Terminal Entry Point v1.0\nType "help" to see available system commands.',
+      output: 'Centipede Kingdom command console. Not a Linux shell.\nType "help" for Kingdom API commands. For a real terminal, use XFCE Applications → System → Centipede System & Recovery.',
       time: new Date().toLocaleTimeString(),
     },
   ]);
@@ -40,8 +40,7 @@ export const Terminal: React.FC<TerminalProps> = ({ adapter }) => {
           output = `Available Commands:
   help               - Show this help message
   status             - Get Kingdom runtime engine status
-  start              - Start Kingdom runtime engine
-  stop               - Stop Kingdom runtime engine
+  start / stop       - Use the authenticated Kingdom owner console (not this read-only diagnostic console)
   knights            - List active swarm knights
   models             - Get AI models health
   tasks              - List tracked tasks
@@ -56,13 +55,11 @@ export const Terminal: React.FC<TerminalProps> = ({ adapter }) => {
           break;
 
         case 'start':
-          const startRes = await adapter.start_runtime();
-          output = JSON.stringify(startRes, null, 2);
+          output = 'Use the authenticated Kingdom owner console to start the runtime. This diagnostic shell is read-only.';
           break;
 
         case 'stop':
-          const stopRes = await adapter.stop_runtime();
-          output = JSON.stringify(stopRes, null, 2);
+          output = 'Use the authenticated Kingdom owner console to stop the runtime. This diagnostic shell is read-only.';
           break;
 
         case 'knights':
@@ -106,7 +103,7 @@ export const Terminal: React.FC<TerminalProps> = ({ adapter }) => {
       <div className="flex items-center justify-between pb-2 border-b border-slate-800">
         <div className="flex items-center space-x-3">
           <TerminalIcon className="w-6 h-6 text-emerald-400" />
-          <h2 className="text-xl font-bold text-white">Centipede Terminal Entry Point</h2>
+          <h2 className="text-xl font-bold text-white">Kingdom command console</h2>
         </div>
         <button
           onClick={() => setHistory([])}
@@ -117,12 +114,13 @@ export const Terminal: React.FC<TerminalProps> = ({ adapter }) => {
         </button>
       </div>
 
+      <p className="text-sm text-slate-400">This panel sends predefined Kingdom API commands, not Debian shell commands. For the real Linux terminal, open Centipede System &amp; Recovery from the XFCE Applications menu in supported Debian images.</p>
       {/* Terminal Output Area */}
       <div className="flex-1 bg-slate-950 border border-slate-800 rounded-2xl p-4 font-mono text-xs overflow-y-auto space-y-4">
         {history.map((item, index) => (
           <div key={index} className="space-y-1">
             <div className="flex items-center space-x-2 text-slate-400">
-              <span className="text-emerald-400 font-bold">centipede@os:~$</span>
+              <span className="text-emerald-400 font-bold">kingdom&gt;</span>
               <span className="text-white font-semibold">{item.command}</span>
               <span className="text-[10px] text-slate-600">[{item.time}]</span>
             </div>
@@ -139,7 +137,7 @@ export const Terminal: React.FC<TerminalProps> = ({ adapter }) => {
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Type system command (e.g. status, knights, security, help)..."
+            placeholder="Type Kingdom API command (status, knights, security, help)..."
             className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-8 pr-4 py-2.5 text-slate-100 font-mono text-sm placeholder-slate-500 focus:outline-none focus:border-emerald-500"
           />
         </div>

@@ -4,6 +4,13 @@
 
 > **Experimental preview, not a verified daily-driver installation.** A bootable Debian live session is not a permanent OS installer. Neither Kingdom nor an autonomous worker is included as a trusted production backend.
 
+## Release channels and existing installations
+
+- **Current published preview:** RC11 below. The historical v1.0.0 stable label is not a certification of the current product.
+- **Next test candidate:** 1.0.2-rc.1, in development. No direct download until the exact release assets are published and checked.
+- **Already installed?** Use the [verified runtime update guide](docs/INSTALLED_RUNTIME_UPDATE.md) rather than rewriting a USB or reinstalling the OS. Signed graphical host updates are still a release blocker.
+- **Release promotion:** [version and channel policy](docs/RELEASE_CHANNELS.md). Keep the prior release for rollback.
+
 ## Choose one
 
 | Your goal | Verified published RC11 file | Size | What you actually get |

@@ -14,6 +14,7 @@ on:
     branches:
       - main
       - feat/segmentor-native-foundation-20261126
+      - release/1.0.2-coherent-preview
   # Tag releases run through release.yml only, so the release-gate executes
   # before a signed mobile build or expensive OS-image job can start.
   push:
@@ -267,13 +268,17 @@ jobs:
           test -s /etc/apt/sources.list.d/ubuntu.sources
           apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
           sudo apt-get "${apt_options[@]}" update
-          sudo apt-get "${apt_options[@]}" install -y ca-certificates curl debootstrap debian-archive-keyring qemu-utils qemu-system-x86 ovmf file unzip
+          sudo apt-get "${apt_options[@]}" install -y ca-certificates curl debootstrap debian-archive-keyring qemu-utils qemu-system-x86 qemu-system-gui xvfb xauth ovmf file unzip
           curl --fail --silent --show-error --location --retry 3 https://deb.debian.org/debian/pool/main/l/live-build/live-build_20230502_all.deb --output "$RUNNER_TEMP/live-build_20230502_all.deb"
           sudo apt-get "${apt_options[@]}" install -y "$RUNNER_TEMP/live-build_20230502_all.deb"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
+      - name: Test screenshot acceptance and graphical QEMU backend
+        run: |
+          python3 scripts/test_qemu_screenshot.py -v
+          qemu-system-x86_64 -display help 2>&1 | grep -Eq '(^|[[:space:]])gtk([[:space:]]|$)'
       - name: Smoke compiled API in Debian Bookworm userspace before building the ISO
         run: |
           set -euo pipefail

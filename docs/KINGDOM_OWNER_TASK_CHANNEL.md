@@ -24,3 +24,7 @@ Centipede OS is **not** a finished daily-driver operating system. This change ma
 See `tests/unit/kingdom_owner_actions.test.ts` for local-only enforcement, unlock rejection, credential secrecy, task confirmation, unauthorized mutation rejection, and unknown-outcome handling. No live DT1/Laptop 2 validation is claimed.
 
 **Transport requirement:** Forward owner credentials to Kingdom only via HTTPS for remote hosts. Plain HTTP is accepted solely for localhost/127.0.0.1/::1. Verify trusted TLS certificates during first-run setup.
+
+## Approval decisions
+
+The Permissions screen must show the shared local owner unlock. The Approve/Deny controls review the exact pending request and parameters and re-read its state before an explicit confirmation. Only fixed `POST /api/v1/kingdom/actions/approvals/:id/approve` and `/deny` routes accept an empty JSON object with the existing owner intent and expiring session. Kingdom alone decides approval validity. Match the ID and decision in its response; a decision is not proof of completed execution. Never relax the read-only proxy, accept caller-selected actors, or auto-retry uncertain mutations. Manual arbitrary approval creation is not offered from this screen.

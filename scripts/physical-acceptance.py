@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -113,6 +114,30 @@ def chromium_app_window() -> bool:
     return False
 
 
+def native_window_manager() -> bool:
+    """Read the current display's EWMH manager and verify its self-reference."""
+    if not os.environ.get("DISPLAY"):
+        return False
+    try:
+        def property_value(argv):
+            result = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True,
+                                    text=True, timeout=4, check=False)
+            return result.stdout.strip() if result.returncode == 0 else ""
+        root = property_value(["/usr/bin/xprop", "-root", "_NET_SUPPORTING_WM_CHECK"])
+        match = re.fullmatch(r"_NET_SUPPORTING_WM_CHECK\(WINDOW\): window id # (0x[0-9a-fA-F]{1,8})", root)
+        if not match or int(match.group(1), 16) == 0:
+            return False
+        wid = match.group(1)
+        own = property_value(["/usr/bin/xprop", "-id", wid, "_NET_SUPPORTING_WM_CHECK"])
+        own_match = re.fullmatch(r"_NET_SUPPORTING_WM_CHECK\(WINDOW\): window id # (0x[0-9a-fA-F]{1,8})", own)
+        if not own_match or int(own_match.group(1), 16) != int(wid, 16):
+            return False
+        name = property_value(["/usr/bin/xprop", "-id", wid, "_NET_WM_NAME"])
+        return name == '_NET_WM_NAME(UTF8_STRING) = "Xfwm4"'
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def read_systemctl() -> dict[str, str]:
     keys = "ActiveState,User,Group,NoNewPrivileges,PrivateDevices,ProtectSystem,ProtectHome"
     process = subprocess.run(["systemctl", "show", "centipede-web.service",
@@ -172,6 +197,9 @@ def main() -> int:
             "backupRestoreAndPowerLossRollback": "UNVERIFIED",
             "mobilePublisherSignatureAndPairing": "UNVERIFIED",
             "24HourResourceAndDesktopResponsiveness": "UNVERIFIED",
+            "mouseOnlyNativeTerminalFilesAndSettings": "UNVERIFIED",
+            "nativeDesktopWithWebServiceStopped": "UNVERIFIED",
+            "optionalDashboardLaunchAndUse": "UNVERIFIED",
         },
         "gaCertified": False,
     }
@@ -205,8 +233,13 @@ def main() -> int:
             record(result, "desktopSession", is_lightdm_active(), "Live LightDM service state (not just installed package).")
         except (OSError, subprocess.SubprocessError):
             record(result, "desktopSession", False, "LightDM state is unavailable.")
-        record(result, "chromiumAppWindow", chromium_app_window(),
-               "An actual Chromium --app window targeting local Centipede was/was not observed.")
+        record(result, "nativeWindowManager", native_window_manager(),
+               "Current X11 display has a self-consistent Xfwm4 window-manager identity (not a usability test).")
+        missing = [app for app in ("xfce4-terminal", "thunar", "xfce4-settings-manager") if not shutil.which(app)]
+        record(result, "nativeAppBinaries", not missing,
+               "Missing native executables: " + ", ".join(missing) if missing else
+               "Native terminal, file manager and settings executables found; launch/use requires manual proof.")
+        result["optionalDashboardProcessObserved"] = chromium_app_window()
     if args.previous:
         try:
             previous = json.loads(Path(args.previous).read_text("utf-8"))

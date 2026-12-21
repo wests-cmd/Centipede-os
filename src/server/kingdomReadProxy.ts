@@ -1,5 +1,7 @@
 import type { ApiRequest, ApiResponse } from './routes';
 import { trustedKingdomBase } from './kingdomUpstream';
+import { CONNECTOR_PATH, projectConnector } from '../api/kingdomConnector';
+import { IDENTITY_READ_PATHS, projectKingdomIdentity } from '../api/kingdomIdentity';
 import { OBSERVATION_READ_PATHS, summarizeObservation } from '../api/kingdomObservations';
 
 const PREFIX = '/api/v1/kingdom';
@@ -9,6 +11,8 @@ const STATIC_READS = new Set([
   '/security/status', '/security/policies', '/security/permissions',
   '/security/approvals', '/security/audit',
   ...OBSERVATION_READ_PATHS,
+  ...IDENTITY_READ_PATHS,
+  CONNECTOR_PATH,
 ]);
 const DYNAMIC_READ_REGEX = /^\/(?:tasks|maps)\/[A-Za-z0-9_-]{1,128}$/;
 
@@ -40,7 +44,7 @@ export async function proxyKingdomRead(req: ApiRequest): Promise<ApiResponse | n
     const base = trustedKingdomBase(baseUrl);
     if (!base) return { status: 503, error: 'Kingdom server configuration is invalid. Remote Kingdom requires HTTPS.' };
     base.pathname = `${base.pathname.replace(/\/+$/, '')}${path}`;
-    base.search = req.query || '';
+    base.search = path === CONNECTOR_PATH || IDENTITY_READ_PATHS.some(read => read === path) ? '' : req.query || '';
     endpoint = base;
   } catch {
     return { status: 503, error: 'Kingdom server configuration is invalid.' };
@@ -88,6 +92,13 @@ export async function proxyKingdomRead(req: ApiRequest): Promise<ApiResponse | n
 
     try {
       const data = JSON.parse(body);
+      if (path === CONNECTOR_PATH) {
+        const contract = projectConnector(data);
+        return contract ? {status:200,data:contract} : {status:502,error:'Kingdom connector contract not recognized.'};
+      }
+      if (IDENTITY_READ_PATHS.some(read => read === path)) {
+        return { status: 200, data: projectKingdomIdentity(path, data, endpoint.origin) };
+      }
       return { status: 200, data: OBSERVATION_READ_PATHS.some(read => read === path)
         ? summarizeObservation(path, data, response.headers.has('date') ? Date.parse(response.headers.get('date')!) / 1000 : undefined) : data };
     } catch {

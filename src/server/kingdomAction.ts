@@ -50,6 +50,7 @@ async function forwardTaskAction(
   path: string,
   payload?: object,
   expectedTaskId?: string,
+  decision?: 'approved' | 'denied',
 ): Promise<ApiResponse> {
   const endpoint = new URL(config.base.toString());
   endpoint.pathname = `${endpoint.pathname.replace(/\/+$/, '')}${path}`;
@@ -68,12 +69,12 @@ async function forwardTaskAction(
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
-    return { status: 502, error: 'Kingdom action outcome unknown after a connection failure. Check the Tasks screen before retrying.' };
+    return { status: 502, error: 'Kingdom action outcome unknown after a connection failure. Check the authoritative Tasks or Approvals screen before retrying.' };
   }
   if (!response.ok) {
     if (response.status === 401) return { status: 502, error: 'Kingdom rejected the configured server-side credentials.' };
     if (response.status === 403) return { status: 403, error: 'Kingdom denied this owner-authorized operation.' };
-    if (response.status === 400 || response.status === 422) return { status: 422, error: 'Kingdom rejected the task request.' };
+    if (response.status === 400 || response.status === 422) return { status: 422, error: 'Kingdom rejected the action request (it may already be decided or expired).' };
     return { status: 502, error: `Kingdom task request failed with HTTP ${response.status}.` };
   }
   const size = Number(response.headers.get('content-length') || 0);
@@ -97,6 +98,13 @@ async function forwardTaskAction(
     let offset = 0;
     for (const chunk of chunks) { combined.set(chunk, offset); offset += chunk.length; }
     const item: unknown = JSON.parse(new TextDecoder().decode(combined));
+    if (decision) {
+      if (!item || typeof item !== 'object' || !('id' in item) || item.id !== expectedTaskId ||
+        !('status' in item) || item.status !== decision) {
+        return { status: 502, error: 'Kingdom did not confirm the exact approval decision. Refresh approvals before retrying.' };
+      }
+      return { status: 200, data: { id: expectedTaskId, status: decision } };
+    }
     if (!item || typeof item !== 'object' ||
       !('id' in item) || typeof item.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(item.id) ||
       !('status' in item) || typeof item.status !== 'string' ||
@@ -154,6 +162,15 @@ export async function handleKingdomAction(req: ApiRequest): Promise<ApiResponse 
       return { status: 422, error: 'Task prompt must be 1–50,000 characters.' };
     }
     return forwardTaskAction(config, '/tasks', { prompt: prompt.trim(), metadata: { client: 'centipede_os_owner_ui' } });
+  }
+  const approval = req.path.match(/^\/api\/v1\/kingdom\/actions\/approvals\/([A-Za-z0-9_-]{1,128})\/(approve|deny)$/);
+  if (approval) {
+    const body = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 0) {
+      return { status: 422, error: 'Approval decisions accept only the exact request ID and decision; no caller actor or parameters.' };
+    }
+    return forwardTaskAction(config, `/security/approvals/${approval[1]}/${approval[2]}`,
+      { reason: 'Explicit owner decision in Centipede OS' }, approval[1], approval[2] === 'approve' ? 'approved' : 'denied');
   }
   const cancel = req.path.match(/^\/api\/v1\/kingdom\/actions\/tasks\/([A-Za-z0-9_-]{1,128})\/cancel$/);
   if (cancel) return forwardTaskAction(config, `/tasks/${cancel[1]}/cancel`, undefined, cancel[1]);

@@ -9,6 +9,7 @@ on:
     branches:
       - main
       - feat/segmentor-native-foundation-20261126
+      - release/1.0.2-coherent-preview
 
 jobs:
   local-inference-harness:
