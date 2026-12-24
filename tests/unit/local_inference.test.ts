@@ -15,7 +15,7 @@ const originals = Object.fromEntries(vars.map(k => [k, process.env[k]]));
 const api = (path: 'status' | 'generate', method: 'GET' | 'POST', body?: object,
   localAdmin = true, intent = true) => apiRouter.handleRequest({
     path: '/api/v1/local-ai/' + path, method, body, isLocalAdmin: localAdmin,
-    headers: intent ? { 'X-Centipede-Owner-Intent': '1', ...(ownerSession ? { 'X-Centipede-Action-Session': ownerSession } : {}) } : {},
+    headers: { ...(intent ? { 'X-Centipede-Owner-Intent': '1' } : {}), ...(ownerSession ? { 'X-Centipede-Action-Session': ownerSession } : {}) },
   });
 let temp: string | undefined;
 let ownerSession = '';
@@ -119,7 +119,7 @@ describe('local CPU-only model admission', () => {
     expect((await api('generate', 'POST', { prompt: 'Explain files' })).status).toBe(401);
     ownerSession = savedSession;
     expect((await api('status', 'GET', undefined, false)).status).toBe(403);
-    expect((await api('generate', 'POST', { prompt: 'Explain files' }, true, false)).status).toBe(403);
+    expect((await api('generate', 'POST', { prompt: 'Explain files' }, true, false)).status).toBe(401);
     expect((await api('generate', 'POST', { prompt: '', command: 'delete' })).status).toBe(422);
     expect((await api('generate', 'POST', { prompt: 'a'.repeat(1001) })).status).toBe(422);
     expect((await api('generate', 'POST', { prompt: 'What is a file?', extra: 'shell' })).status).toBe(422);
