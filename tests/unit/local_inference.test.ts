@@ -9,14 +9,16 @@ import { memAvailableBytes, memoryAdmitted, verifiedPeakRss } from '../../src/se
 const vars = [
   'CENTIPEDE_LOCAL_AI_ENABLED', 'CENTIPEDE_LOCAL_AI_PROFILE', 'CENTIPEDE_LOCAL_AI_MODELS_DIR',
   'CENTIPEDE_LOCAL_AI_MODEL', 'CENTIPEDE_LOCAL_AI_CLI', 'CENTIPEDE_LOCAL_AI_RECEIPT',
+  'KINGDOM_API_URL', 'KINGDOM_API_TOKEN',
 ] as const;
 const originals = Object.fromEntries(vars.map(k => [k, process.env[k]]));
 const api = (path: 'status' | 'generate', method: 'GET' | 'POST', body?: object,
   localAdmin = true, intent = true) => apiRouter.handleRequest({
     path: '/api/v1/local-ai/' + path, method, body, isLocalAdmin: localAdmin,
-    headers: intent ? { 'X-Centipede-Owner-Intent': '1' } : {},
+    headers: { ...(intent ? { 'X-Centipede-Owner-Intent': '1' } : {}), ...(ownerSession ? { 'X-Centipede-Action-Session': ownerSession } : {}) },
   });
 let temp: string | undefined;
+let ownerSession = '';
 
 const makeReceipt = (digest: string, size: number) => ({
   schema: 1, state: 'completed', runtime: 'llama-cli',
@@ -57,10 +59,19 @@ async function configureFakeModel(delay = false) {
   return { model, receipt };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   for (const key of vars) delete process.env[key];
+  process.env.KINGDOM_API_URL = 'https://kingdom.example';
+  process.env.KINGDOM_API_TOKEN = 'a'.repeat(64);
+  const unlocked = await apiRouter.handleRequest({
+    path: '/api/v1/kingdom/actions/unlock', method: 'POST', isLocalAdmin: true,
+    headers: { 'X-Centipede-Owner-Intent': '1' }, body: { ownerCode: process.env.KINGDOM_API_TOKEN },
+  });
+  ownerSession = unlocked.data?.sessionToken || '';
+  expect(unlocked.status).toBe(200);
 });
 afterEach(async () => {
+  ownerSession = '';
   for (const key of vars) {
     if (originals[key] === undefined) delete process.env[key];
     else process.env[key] = originals[key];
@@ -101,8 +112,14 @@ describe('local CPU-only model admission', () => {
     process.env.CENTIPEDE_LOCAL_AI_ENABLED = '1';
     expect((await api('status', 'GET')).data.state).toBe('not_configured');
     expect((await api('generate', 'POST', { prompt: 'Explain files' }, false)).status).toBe(403);
+    // A reverse proxy may present a loopback peer and localhost Host, but a
+    // caller-supplied intent header alone must never authorize generation.
+    const savedSession = ownerSession;
+    ownerSession = '';
+    expect((await api('generate', 'POST', { prompt: 'Explain files' })).status).toBe(401);
+    ownerSession = savedSession;
     expect((await api('status', 'GET', undefined, false)).status).toBe(403);
-    expect((await api('generate', 'POST', { prompt: 'Explain files' }, true, false)).status).toBe(403);
+    expect((await api('generate', 'POST', { prompt: 'Explain files' }, true, false)).status).toBe(401);
     expect((await api('generate', 'POST', { prompt: '', command: 'delete' })).status).toBe(422);
     expect((await api('generate', 'POST', { prompt: 'a'.repeat(1001) })).status).toBe(422);
     expect((await api('generate', 'POST', { prompt: 'What is a file?', extra: 'shell' })).status).toBe(422);

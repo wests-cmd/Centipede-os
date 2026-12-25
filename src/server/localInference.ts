@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import type { ApiRequest, ApiResponse } from './routes';
+import { isLocalOwnerActionAuthorized } from './kingdomAction';
 import { cgroupAvailableBytes, appendBoundedOutput, parseProcessRssKiB } from './localInferenceBounds';
 
 const PREFIX = '/api/v1/local-ai';
@@ -282,9 +283,11 @@ export async function handleLocalInference(req: ApiRequest): Promise<ApiResponse
     return { status: 200, data: (await verifiedConfiguration()).status };
   }
   if (req.method !== 'POST') return { status: 405, error: 'Only POST is allowed for local generation.' };
-  if (!Object.entries(req.headers || {}).some(([k, v]) =>
-    k.toLowerCase() === 'x-centipede-owner-intent' && v === '1'))
-    return { status: 403, error: 'An explicit local user action is required.' };
+  // A caller-controlled intent header is not owner authentication. Reuse the
+  // existing short-lived owner session so a loopback reverse proxy cannot
+  // turn its local socket into an owner-authorized inference request.
+  if (!isLocalOwnerActionAuthorized(req))
+    return { status: 401, error: 'Unlock the local owner session before generating a response.' };
   const data = req.body;
   if (!data || typeof data !== 'object' || Array.isArray(data) ||
     Object.keys(data).length !== 1 || typeof data.prompt !== 'string' ||
