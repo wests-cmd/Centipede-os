@@ -60,3 +60,8 @@ The Docker job builds and runs the image, checks the web page, bundled CSS, and 
 ## Run and retrieve branch builds
 
 Push the branch and open its `Centipede platform builds` Actions run. Branch builds are validation artifacts: Android is debug-signed and iOS is for Simulator only. They are not stable mobile releases. The ISO, Live USB, qcow2 VM, and Docker artifacts are attached to the Actions run for inspection. A stable GitHub Release requires a clean version tag, all BUILDABLE-target jobs passing, and artifact checksums/manifests matching. Blocked mobile targets are omitted; they require the signing secrets and enablement described above before inclusion.
+
+
+## Docker network exposure
+
+The default Compose mapping binds the web/API port to host loopback only (`127.0.0.1:3000`). This preview does not provide authenticated remote TLS hosting or remote phone pairing. Do not change the mapping to `3000:3000` or expose port 3000 directly to a LAN/public interface. A future remote deployment must first pass the hostile-client, TLS identity, revocation and network acceptance gates in [issue #205](https://github.com/wests-cmd/Centipede-os/issues/205).
