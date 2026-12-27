@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { checkMediaDimensions, isSavedHomeMedia, mediaKind, MAX_MEDIA_BYTES } from '../../src/platform/homeMedia';
+import { checkMediaDimensions, isSavedHomeMedia, mediaKind, MAX_MEDIA_BYTES, safeHomeMediaName } from '../../src/platform/homeMedia';
 
 const header = (value: string) => new TextEncoder().encode(value);
 describe('local background validation', () => {
@@ -8,6 +8,15 @@ describe('local background validation', () => {
     expect(isSavedHomeMedia(valid)).toBe(true);
     for (const bad of [null, {}, { ...valid, blob: 'https://example.com/a.gif' }, { ...valid, poster: null }, { ...valid, kind: 'script' }, { ...valid, name: 'x'.repeat(181) }])
       expect(isSavedHomeMedia(bad)).toBe(false);
+  });
+
+  test('sanitizes uploaded filenames and rejects unsafe saved display names', () => {
+    const safe = safeHomeMediaName('../<img src=x onerror=alert(1)>.gif');
+    expect(safe).toMatch(/^[A-Za-z0-9][A-Za-z0-9._ -]{0,179}$/);
+    expect(safe).not.toMatch(/[<>&"'\\]/);
+    const valid = { blob: new Blob(['GIF89a'], { type: 'image/gif' }), poster: new Blob(['png'], { type: 'image/png' }), name: 'local.gif', kind: 'image' };
+    expect(isSavedHomeMedia({ ...valid, name: '<img src=x onerror=alert(1)>.gif' })).toBe(false);
+    expect(isSavedHomeMedia({ ...valid, name: safe })).toBe(true);
   });
   test('recognizes supported formats using MIME and signature together', () => {
     expect(mediaKind('image/gif', 40, header('GIF89a'))).toBe('image');
