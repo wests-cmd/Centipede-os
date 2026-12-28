@@ -57,6 +57,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: centipede-desktop-release-bundle
+          retention-days: 3
           path: release/desktop/
           if-no-files-found: error
 

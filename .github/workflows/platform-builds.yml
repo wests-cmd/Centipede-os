@@ -90,9 +90,11 @@ jobs:
           VERSION=$(node -p "require('../package.json').version")
           cp app/build/outputs/apk/debug/app-debug.apk "../platform-output/android/centipede-android-${VERSION}-debug.apk"
           sha256sum ../platform-output/android/*.apk > ../platform-output/android/SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
         with:
           name: centipede-android-debug-apk
+          retention-days: 3
           path: platform-output/android/
 
   android-release:
@@ -151,6 +153,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: centipede-android-release-apk
+          retention-days: 3
           path: platform-output/android/
           if-no-files-found: error
 
@@ -185,9 +188,11 @@ jobs:
           xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.westscmd.centipedeos
           sleep 10
           xcrun simctl io "$DEVICE_UDID" screenshot platform-output/ios-simulator/centipede-startup.png
-      - uses: actions/upload-artifact@v4
+      - if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
         with:
           name: centipede-ios-simulator-app
+          retention-days: 3
           path: platform-output/ios-simulator/
 
   ios-device:
@@ -251,11 +256,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: centipede-ios-release-ipa
+          retention-days: 3
           path: platform-output/ios/
           if-no-files-found: error
 
   os-images:
     name: Debian live ISO, USB image, and QEMU disk
+    # Multi-gigabyte distribution images are built for release/manual runs only.
+    # PRs still validate the scripts and application without storing duplicate images.
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -332,6 +341,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: centipede-qemu-boot-diagnostic
+          retention-days: 1
           path: |
             /tmp/centipede-vm-menu.ppm
             /tmp/centipede-vm-screen.ppm
@@ -341,6 +351,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: centipede-iso-live-usb-vm
+          retention-days: 1
           path: |
             release/iso/
             release/live-usb/
@@ -383,9 +394,11 @@ jobs:
       - if: always()
         name: Clean up smoke container
         run: docker rm -f centipede-smoke || true
-      - uses: actions/upload-artifact@v4
+      - if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
         with:
           name: centipede-docker-image
+          retention-days: 1
           path: |
             centipede-docker-image-*.tar
             SHA256SUMS
