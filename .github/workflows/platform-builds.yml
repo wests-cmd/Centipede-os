@@ -93,6 +93,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: centipede-android-debug-apk
+          retention-days: 3
           path: platform-output/android/
 
   android-release:
@@ -151,6 +152,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: centipede-android-release-apk
+          retention-days: 3
           path: platform-output/android/
           if-no-files-found: error
 
@@ -188,6 +190,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: centipede-ios-simulator-app
+          retention-days: 3
           path: platform-output/ios-simulator/
 
   ios-device:
@@ -251,6 +254,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: centipede-ios-release-ipa
+          retention-days: 3
           path: platform-output/ios/
           if-no-files-found: error
 
@@ -332,6 +336,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: centipede-qemu-boot-diagnostic
+          retention-days: 1
           path: |
             /tmp/centipede-vm-menu.ppm
             /tmp/centipede-vm-screen.ppm
@@ -341,6 +346,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: centipede-iso-live-usb-vm
+          retention-days: 1
           path: |
             release/iso/
             release/live-usb/
@@ -386,6 +392,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: centipede-docker-image
+          retention-days: 1
           path: |
             centipede-docker-image-*.tar
             SHA256SUMS
