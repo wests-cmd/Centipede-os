@@ -1,15 +1,30 @@
 /** One local, validated background. No remote URLs, credentials or executable formats. */
 export const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 export const MAX_MEDIA_PIXELS = 4096 * 4096;
+const SAFE_MEDIA_NAME = /^[A-Za-z0-9][A-Za-z0-9._ -]{0,179}$/;
 export const MEDIA_CHANGED = 'centipede-home-media-changed';
 export interface HomeMedia { blob: Blob; poster: Blob; name: string; kind: 'image' | 'video'; }
+
+
+/** Convert an uploaded filename into inert display text before storing it. */
+export function safeHomeMediaName(value: string): string {
+  if (typeof value !== 'string') return 'background';
+  const leaf = value.replace(/\\/g, '/').split('/').pop() ?? '';
+  const safe = leaf.normalize('NFKC')
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, '')
+    .replace(/[^A-Za-z0-9._ -]/g, '_')
+    .replace(/\.{2,}/g, '.')
+    .replace(/^[^A-Za-z0-9]+|[ .]+$/g, '')
+    .slice(0, 180);
+  return SAFE_MEDIA_NAME.test(safe) ? safe : 'background';
+}
 
 export function isSavedHomeMedia(value: unknown): value is HomeMedia {
   if (!value || typeof value !== 'object') return false;
   const media = value as Partial<HomeMedia>;
   return media.blob instanceof Blob && media.blob.size > 0 && media.blob.size <= MAX_MEDIA_BYTES
     && media.poster instanceof Blob && media.poster.type === 'image/png' && media.poster.size > 0 && media.poster.size <= MAX_MEDIA_BYTES
-    && typeof media.name === 'string' && media.name.length <= 180
+    && typeof media.name === 'string' && SAFE_MEDIA_NAME.test(media.name)
     && (media.kind === 'image' && ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(media.blob.type)
       || media.kind === 'video' && ['video/mp4', 'video/webm'].includes(media.blob.type));
 }
@@ -97,7 +112,7 @@ export async function prepareHomeMedia(file: File): Promise<HomeMedia> {
     if (!context) throw new Error('Image preview is unavailable in this browser.');
     context.drawImage(element, 0, 0, canvas.width, canvas.height);
     const poster = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not prepare a static preview.')), 'image/png'));
-    return { blob: file, poster, name: file.name.slice(0, 180), kind };
+    return { blob: file, poster, name: safeHomeMediaName(file.name), kind };
   } finally {
     if (element instanceof HTMLVideoElement) { element.pause(); element.removeAttribute('src'); element.load(); }
     else element.src = '';
