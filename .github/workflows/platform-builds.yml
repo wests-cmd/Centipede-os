@@ -260,6 +260,9 @@ jobs:
 
   os-images:
     name: Debian live ISO, USB image, and QEMU disk
+    # Multi-gigabyte distribution images are built for release/manual runs only.
+    # PRs still validate the scripts and application without storing duplicate images.
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -389,7 +392,8 @@ jobs:
       - if: always()
         name: Clean up smoke container
         run: docker rm -f centipede-smoke || true
-      - uses: actions/upload-artifact@v4
+      - if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
         with:
           name: centipede-docker-image
           retention-days: 1
