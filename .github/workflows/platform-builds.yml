@@ -90,7 +90,7 @@ jobs:
           VERSION=$(node -p "require('../package.json').version")
           cp app/build/outputs/apk/debug/app-debug.apk "../platform-output/android/centipede-android-${VERSION}-debug.apk"
           sha256sum ../platform-output/android/*.apk > ../platform-output/android/SHA256SUMS
-      - if: github.event_name != 'pull_request'
+      - if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: centipede-android-debug-apk
@@ -188,7 +188,7 @@ jobs:
           xcrun simctl launch --terminate-running-process "$DEVICE_UDID" com.westscmd.centipedeos
           sleep 10
           xcrun simctl io "$DEVICE_UDID" screenshot platform-output/ios-simulator/centipede-startup.png
-      - if: github.event_name != 'pull_request'
+      - if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: centipede-ios-simulator-app
