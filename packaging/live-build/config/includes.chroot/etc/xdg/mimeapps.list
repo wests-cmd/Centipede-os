@@ -1,0 +1,2 @@
+[Default Applications]
+x-scheme-handler/centipede-app=centipede-app-launch.desktop

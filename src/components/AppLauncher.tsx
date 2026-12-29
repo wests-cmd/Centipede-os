@@ -33,29 +33,33 @@ interface AppLauncherProps {
 }
 
 const everydayApps = [
+  {id:'files',name:'File manager',detail:'Thunar',note:'Browse real folders on this computer.',icon:Folder,tint:'text-blue-300 bg-slate-800 border-slate-600'},
+  {id:'calc',name:'Spreadsheets',detail:'LibreOffice Calc',note:'Work with budgets and tables.',icon:FileText,tint:'text-blue-300 bg-slate-800 border-slate-600'},
+  {id:'terminal',name:'Linux terminal',detail:'XFCE Terminal',note:'Open the normal local-user shell.',icon:Terminal,tint:'text-blue-300 bg-slate-800 border-slate-600'},
+  {id:'settings',name:'Native system settings',detail:'XFCE Settings',note:'Display, keyboard, network and power.',icon:Sliders,tint:'text-blue-300 bg-slate-800 border-slate-600'},
   {
-    name: 'Web browser',
-    detail: 'Chromium is already open',
-    note: 'Use the browser you are in now to visit websites.',
+    id: 'browser', name: 'Web browser',
+    detail: 'Chromium',
+    note: 'Browse the web on the computer where the launcher is installed.',
     icon: AppWindow,
     tint: 'text-sky-300 bg-sky-400/10 border-sky-300/15',
   },
   {
-    name: 'Documents & spreadsheets',
-    detail: 'LibreOffice Writer and Calc',
-    note: 'Create letters, homework, budgets, and spreadsheets.',
+    id: 'writer', name: 'Documents',
+    detail: 'LibreOffice Writer',
+    note: 'Create letters and documents.',
     icon: FileText,
     tint: 'text-blue-300 bg-blue-400/10 border-blue-300/15',
   },
   {
-    name: 'Email & calendar',
+    id: 'mail', name: 'Email & calendar',
     detail: 'Thunderbird',
     note: 'Add your existing email account to get started.',
     icon: AtSign,
     tint: 'text-orange-200 bg-orange-300/10 border-orange-200/15',
   },
   {
-    name: 'Music & video',
+    id: 'media', name: 'Music & video',
     detail: 'VLC media player',
     note: 'Play common audio and video files.',
     icon: Video,
@@ -86,7 +90,7 @@ export const AppLauncher: React.FC<AppLauncherProps> = ({
     { id: 'memory', name: 'Saved information', icon: Brain, description: 'Review information stored by Centipede.' },
     { id: 'skills', name: 'Capabilities', icon: Cpu, description: 'See which abilities are available to Centipede.' },
     { id: 'maps', name: 'Network map', icon: Map, description: 'View connected Kingdom nodes.' },
-    { id: 'terminal', name: 'Command line', icon: Terminal, description: 'Advanced system commands.' },
+    { id: 'terminal', name: 'Command line', icon: Terminal, description: 'Kingdom API console, not the Linux shell. Open Centipede System & Recovery for the native terminal.' },
     { id: 'settings', name: 'Settings', icon: Sliders, description: 'Change connection and display settings.' },
   ];
 
@@ -137,22 +141,23 @@ export const AppLauncher: React.FC<AppLauncherProps> = ({
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 id="everyday-apps-heading" className="text-lg font-semibold text-white">Everyday apps</h2>
-            <p className="mt-1 text-sm text-slate-400">Included in the Debian desktop; no subscriptions required.</p>
+            <p className="mt-1 text-sm text-slate-400">Native applications, independent of Kingdom.</p>
           </div>
-          <p className="text-xs text-slate-500">On Debian, open the Applications menu in the top panel.</p>
+          <p className="text-xs text-slate-500">Local launch requires the Centipede Debian desktop handler. A remote browser does not launch apps on DT1.</p>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {everydayApps.map((app) => {
             const Icon = app.icon;
             return (
-              <article key={app.name} className="min-w-0 rounded-xl border border-slate-800 bg-slate-900/70 p-4 transition-colors hover:border-slate-700">
+              <article key={app.name} className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-4 transition-colors hover:border-slate-700">
                 <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded-lg border ${app.tint}`}>
                   <Icon aria-hidden="true" className="h-5 w-5" />
                 </div>
                 <h3 className="text-sm font-semibold leading-5 text-white">{app.name}</h3>
                 <p className="mt-1 text-xs font-medium text-slate-300">{app.detail}</p>
                 <p className="mt-2 text-xs leading-5 text-slate-400">{app.note}</p>
+                <a href={`centipede-app://open/${app.id}`} className="mt-3 inline-flex min-h-10 items-center rounded-lg border border-blue-600 px-3 text-sm text-blue-100 focus-visible:ring-2 focus-visible:ring-blue-300">Open {app.name} locally</a>
               </article>
             );
           })}
@@ -177,7 +182,7 @@ export const AppLauncher: React.FC<AppLauncherProps> = ({
                 className={`group relative flex min-w-0 items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${
                   isActive
                     ? 'border-cyan-500/50 bg-cyan-950/30'
-                    : 'border-slate-800 bg-slate-900/50 hover:border-slate-700 hover:bg-slate-900'
+                    : 'border-slate-800 bg-slate-900 hover:border-slate-700 hover:bg-slate-800'
                 }`}
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-cyan-200 group-hover:bg-slate-700">

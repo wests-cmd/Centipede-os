@@ -19,6 +19,7 @@ interface CentipedeWorldVisualProps {
   quality?: VisualQuality;
   motion?: MotionPreference;
   className?: string;
+  preview?: boolean;
 }
 
 const seeded = (n: number) => {
@@ -31,6 +32,7 @@ export const CentipedeWorldVisual: React.FC<CentipedeWorldVisualProps> = ({
   quality = 'BALANCED',
   motion = 'FULL',
   className = '',
+  preview = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -40,7 +42,7 @@ export const CentipedeWorldVisual: React.FC<CentipedeWorldVisualProps> = ({
     if (!canvas || !ctx) return;
 
     const reducedBySystem = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const motionMode = reducedBySystem && motion === 'FULL' ? 'REDUCED' : motion;
+    const motionMode = preview ? 'OFF' : reducedBySystem && motion === 'FULL' ? 'REDUCED' : motion;
     const dprLimit = quality === 'HIGH' ? 1.5 : 1.15;
     const dpr = Math.min(window.devicePixelRatio || 1, dprLimit);
     const starCount = quality === 'HIGH' ? 100 : quality === 'BALANCED' ? 64 : 34;
@@ -330,22 +332,23 @@ export const CentipedeWorldVisual: React.FC<CentipedeWorldVisualProps> = ({
 
     const render = (time: number) => {
       if (disposed) return;
-      if (!visible || document.hidden) {
+      if (!preview && (!visible || document.hidden)) {
         frame = 0;
         return;
       }
-      if (lastTime && time - lastTime < (quality === 'LOW_POWER' ? 1000 / 24 : 1000 / 30)) {
+      if (motionMode === 'FULL' && lastTime && time - lastTime < (quality === 'LOW_POWER' ? 1000 / 24 : 1000 / 30)) {
         frame = requestAnimationFrame(render);
         return;
       }
       lastTime = time;
       ctx.fillStyle = '#030712';
       ctx.fillRect(0, 0, width, height);
+      if (motionMode !== 'FULL') time = 0;
       drawStars(time);
 
-      const cx = width * (width < 640 ? 0.72 : 0.67);
+      const cx = width * (preview ? 0.5 : width < 640 ? 0.72 : 0.67);
       const cy = height * 0.51;
-      const radius = Math.min(height * 0.38, width * 0.22, 164);
+      const radius = Math.min(height * (preview ? 0.33 : 0.38), width * 0.22, 164);
       drawNebula(cx, cy, radius * 2.7, time);
 
       if (visual === 'centipede-world') {
@@ -365,6 +368,18 @@ export const CentipedeWorldVisual: React.FC<CentipedeWorldVisualProps> = ({
       }
     };
 
+    // A thumbnail is a fixed-resolution, deterministic still. Layout, scrolling,
+    // visibility and device pixel ratio must not change it or schedule frames.
+    if (preview) {
+      width = 320;
+      height = 180;
+      canvas.width = width;
+      canvas.height = height;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      render(0);
+      return () => { disposed = true; };
+    }
+
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
       if (visible && !frame) {
@@ -378,7 +393,7 @@ export const CentipedeWorldVisual: React.FC<CentipedeWorldVisualProps> = ({
     }, { threshold: 0.01 });
     const resizeObserver = new ResizeObserver(() => {
       resize();
-      if (motionMode === 'OFF') render(performance.now());
+      if (motionMode !== 'FULL') render(performance.now());
       else if (visible && !frame && !document.hidden && motionMode === 'FULL') frame = requestAnimationFrame(render);
     });
     resize();
@@ -404,7 +419,7 @@ export const CentipedeWorldVisual: React.FC<CentipedeWorldVisualProps> = ({
       resizeObserver.disconnect();
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [visual, quality, motion]);
+  }, [visual, quality, motion, preview]);
 
   const profileName = HOME_VISUALS.find((profile) => profile.id === visual)?.name ?? HOME_VISUALS[0].name;
 
@@ -413,11 +428,11 @@ export const CentipedeWorldVisual: React.FC<CentipedeWorldVisualProps> = ({
   return (
     <div
       role="img"
-      aria-label={`${profileName} animated home scene`}
+      aria-label={`${profileName} ${preview ? 'still preview' : 'animated home scene'}`}
       className={`absolute inset-0 flex h-full w-full items-center justify-center overflow-hidden bg-slate-950 ${className}`}
     >
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/10 to-slate-950/5" />
+      {!preview && <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/10 to-slate-950/5" />}
     </div>
   );
 };

@@ -1,6 +1,6 @@
-name: Publish one verified Centipede preview (v1.0.1-rc.11)
+name: Publish one verified Centipede preview (v1.0.2-rc.1)
 
-# One-shot intent: only v1.0.1-rc.11. A successful main-branch CI run
+# One-shot intent: only v1.0.2-rc.1. A successful main-branch CI run
 # supplies its exact source SHA; CodeQL and documentation must also pass.
 # workflow_dispatch is recovery-only if the tag was created but dispatch
 # failed. The coordinator never moves tags or publishes asset bytes.
@@ -19,12 +19,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: centipede-one-shot-rc11
+  group: centipede-one-shot-102rc1
   cancel-in-progress: false
 
 jobs:
   qualify-and-dispatch:
-    name: Gate exact SHA and start verified RC11 build
+    name: Gate exact SHA and start verified 1.0.2 RC1 build
     if: >-
       ${{ github.event_name == 'workflow_dispatch' ||
           (github.event.workflow_run.event == 'push' &&
@@ -40,7 +40,7 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
-      - name: Require green CI, CodeQL, docs, and immutable release tag
+      - name: Require all exact-source main checks and immutable release tag
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}

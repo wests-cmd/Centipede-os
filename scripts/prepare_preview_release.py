@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-shot, fail-closed v1.0.1-rc.11 release coordinator.
+"""One-shot, fail-closed v1.0.2-rc.1 release coordinator.
 
 Called only by trusted GitHub Actions on main, following a real green CI run,
 or by an authorized operator via workflow_dispatch for recovery. This script
@@ -19,12 +19,16 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-TAG = "v1.0.1-rc.11"  # Explicitly ONE candidate; future releases require a reviewed change.
+TAG = "v1.0.2-rc.1"  # Explicitly ONE candidate; future releases require a reviewed change.
 REPO = "wests-cmd/Centipede-os"
 REQUIRED = (
     "Centipede OS Continuous Integration",
     "CodeQL Advanced",
     "Documentation navigation",
+    "Native desktop acceptance",
+    "Native daily-driver real application acceptance",
+    "Centipede installed runtime candidate",
+    "Centipede OS measured usage benchmark",
 )
 MAX_CHECK_SECONDS = 900
 CHECK_INTERVAL_SECONDS = 20
@@ -37,8 +41,8 @@ class ReleaseError(RuntimeError):
 def validate_candidate(source: str, version: str, tag: str = TAG) -> None:
     if not re.fullmatch(r"[0-9a-f]{40}", source):
         raise ReleaseError("An exact full 40-character source SHA is mandatory.")
-    if version != "1.0.1" or tag != TAG or not tag.startswith("v" + version + "-rc."):
-        raise ReleaseError("This coordinator may create ONLY the pinned v1.0.1-rc.11 preview.")
+    if version != "1.0.2" or tag != TAG or not tag.startswith("v" + version + "-rc."):
+        raise ReleaseError("This coordinator may create ONLY the pinned v1.0.2-rc.1 preview.")
 
 
 def check_green_runs(runs: list[dict], sha: str) -> tuple[str, str]:
@@ -60,7 +64,7 @@ def check_green_runs(runs: list[dict], sha: str) -> tuple[str, str]:
             return "pending", name + ": " + str(run.get("status"))
         if run.get("conclusion") != "success":
             return "failed", name + ": " + str(run.get("conclusion"))
-    return "ready", "all three trusted exact-SHA main-push workflows passed"
+    return "ready", "all required trusted exact-SHA main-push workflows passed"
 
 
 def api(method: str, endpoint: str, token: str, payload: dict | None = None,
@@ -73,7 +77,7 @@ def api(method: str, endpoint: str, token: str, payload: dict | None = None,
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
-            "User-Agent": "centipede-exact-sha-rc11-release",
+            "User-Agent": "centipede-exact-sha-preview-release",
             "X-GitHub-Api-Version": "2022-11-28",
         },
     )
@@ -125,6 +129,8 @@ def complete_candidate(release: dict | None, version: str) -> bool:
         f"centipede-docker-image-{version}.tar",
         "release-manifest.json",
         "SHA256SUMS",
+        f"centipede-runtime-{version}-linux-x86_64.tar.gz",
+        "runtime-update.py", "runtime-SHA256SUMS", "runtime-release.json",
     }
     published = {
         asset.get("name"): asset.get("size", 0)
@@ -174,6 +180,9 @@ def main() -> None:
     if repository != REPO or not token:
         raise ReleaseError("Only an authenticated workflow in the owner repository can publish this candidate.")
     version = json.loads(Path("package.json").read_text("utf-8"))["version"]
+    if version != "1.0.2":
+        print("No reviewed preview plan for this core version; no tag created.")
+        return
     execute(sha, token, version)
 
 

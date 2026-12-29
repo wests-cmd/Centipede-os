@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Centipede Local App Launcher
+Exec=/usr/local/bin/centipede-app-launch %u
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/centipede-app;

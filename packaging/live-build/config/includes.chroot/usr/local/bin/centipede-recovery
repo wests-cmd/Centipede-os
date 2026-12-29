@@ -8,10 +8,13 @@ fi
 while :; do
   action=$(zenity --list --title="Centipede OS Recovery" \
     --text="Centipede could not open its local desktop app. The normal XFCE desktop is available." \
-    --column="Action" "Retry Centipede" "View service diagnostics" "Use regular desktop" \
+    --column="Action" "Retry Centipede" "Open native system controls" "View service diagnostics" "Use regular desktop" \
     --width=480 --height=320) || exit 0
   case "$action" in
     "Retry Centipede") exec /usr/local/bin/centipede-desktop ;;
+    "Open native system controls")
+      /usr/local/bin/centipede-system-tools || true
+      ;;
     "View service diagnostics")
       if command -v xfce4-terminal >/dev/null 2>&1; then
         xfce4-terminal --command="sh -c 'journalctl -b -u centipede-web.service --no-pager -n 60; printf \"\\nPress Enter to close...\"; read ignored'" || true

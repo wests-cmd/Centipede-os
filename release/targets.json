@@ -13,7 +13,7 @@
       "revision": 1,
       "artifact": "centipede-os-{version}-x86_64.iso",
       "architecture": "x86_64",
-      "description": "Debian live-build hybrid boot ISO with XFCE kiosk session and bundled Centipede web application."
+      "description": "Debian live-build hybrid boot ISO with native XFCE desktop and optional Centipede dashboard."
     },
     "live-usb": {
       "status": "BUILDABLE",

@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Centipede
-Comment=Start the Centipede desktop
+Name=Centipede Dashboard (optional)
+Comment=The native XFCE desktop is primary; open the dashboard from Applications
 Exec=/usr/local/bin/centipede-desktop
 Terminal=false
-X-GNOME-Autostart-enabled=true
+Hidden=true
+X-GNOME-Autostart-enabled=false

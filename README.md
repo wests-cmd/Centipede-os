@@ -1,4 +1,4 @@
-# [Centipede OS](https://github.com/wests-cmd/Centipede-os) — The AI Desktop Web Application
+# [Centipede OS](https://github.com/wests-cmd/Centipede-os) — Debian desktop and Segmentor assistant
 
 **[Centipede OS](https://github.com/wests-cmd/Centipede-os)** provides a browser-based desktop application with an AI assistant (**Segmentor**), platform packaging for Debian live images and native WebView clients, and an integration layer for a separately deployed Kingdom service. Platform build workflows are implemented but need successful CI runs before any stable image claims. Security and Kingdom execution behavior depend on the configured external Kingdom deployment.
 
@@ -7,6 +7,16 @@ Kingdom is a separate project and runtime. This repository contains a client and
 ---
 
 ## Download Centipede: choose by device and what you want to do
+
+### Release channels
+
+| Channel | Version | What to use |
+|---|---|---|
+| Published legacy stable label | [v1.0.0](https://github.com/wests-cmd/Centipede-os/releases/tag/v1.0.0) | Historical release; not current daily-driver certification. |
+| Published preview | [v1.0.1-rc.11](https://github.com/wests-cmd/Centipede-os/releases/tag/v1.0.1-rc.11) | Existing downloadable images; testing only. |
+| Development preview | **1.0.2-rc.1 (proposed)** | Integrated candidate, not a published download until verified. [Release lifecycle](docs/RELEASE_CHANNELS.md). |
+
+Existing users should update the installed runtime only with a matching, verified runtime archive; do not reflash the disk for routine interface changes. [Runtime update guide](docs/INSTALLED_RUNTIME_UPDATE.md).
 
 **[CHOOSE YOUR DOWNLOAD — BEGINNER GUIDE, SIZES AND INSTRUCTIONS](DOWNLOADS.md)**
 
@@ -48,7 +58,7 @@ The newest **published preview** is **[v1.0.1-rc.11 (November 22, 2026)](https:/
 **[Daily-driver + isolated AI harness release plan](docs/DAILY_DRIVER_AUTONOMOUS_RELEASE_PLAN.md)** — actual code milestones, autonomy/Kingdom authority boundaries, no-interference benchmarks and GA gates. The [experimental worker](docs/BACKGROUND_HARNESS.md) is **source-only on this branch** and is **not inside the published RC11 files**.
 
 
-The **System Command Center is now in the published RC11 preview**. The next project milestone is an owner-supervised, isolated, persistent background browser harness plus real low-memory hardware and Kingdom acceptance. The new worker is developed separately from published RC11 until its own verified release.
+The **System Command Center is now in the published RC11 preview**. The 1.0.2 development candidate combines native-first XFCE, recovery tools, owner-approved actions, mobile trust hardening, runtime update tooling, truthful Kingdom identity and a read-only MCP contract panel. Real hardware, connected Kingdom and release acceptance remain mandatory. The new worker is developed separately from published RC11 until its own verified release.
 
 **General availability remains blocked** on permanent install/recovery, hardware testing, signed distribution, dependable multi-device execution, and security evidence. A passed browser CI suite is not a physical acceptance certificate.
 
@@ -117,9 +127,7 @@ Kingdom is a separate deployment. Allowlisted reads are proxied through the loca
 
 ## Mobile companion prototype
 
-The pairing screen uses local browser state for demonstration. It does not pair a separate phone or provide mobile monitoring.
-
-The mobile companion panel remains a local UI prototype. Native Android/iOS builds package the desktop web application in a native WebView; they do not add remote phone pairing or monitoring.
+Development source includes a server-mediated, owner-gated pairing flow and revocation. It is not a verified native phone release; older published files must not be assumed to contain these controls. Native Android/iOS builds package the desktop web application in a native WebView; they do not add remote phone pairing or monitoring.
 
 ---
 
@@ -173,13 +181,13 @@ No. The UI contains security-related demonstrations, but this release does not c
 Kingdom-backed features cannot run while the service is unavailable. The client reports connection status; availability and fail-closed behavior for execution must be verified in the deployed Kingdom service.
 
 ### Q: Can I revoke a stolen phone or node here?
-No. The mobile companion is a local prototype and this release does not pair remote phones or nodes.
+No. Published RC11 is not a certified native phone companion. Development source includes owner-gated pairing and revocation, with mobile hardware and signed distribution still unverified.
 
 ---
 
 ## Operations and updates
 
-The browser bundle cannot update its host OS or Kingdom. Update Kingdom and the Debian host using their own authenticated, tested recovery procedures. Centipede's release tooling is not evidence of a published, tested daily-driver installer.
+The browser bundle cannot update its host OS or Kingdom. A separately reviewed local runtime updater can replace a paired web/API runtime on supported existing Linux installs; the graphical signed update broker is not yet implemented. Update Kingdom and the Debian host using their own authenticated, tested recovery procedures. Centipede's release tooling is not evidence of a published, tested daily-driver installer.
 
 ## Recovery
 

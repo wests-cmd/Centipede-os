@@ -3,10 +3,11 @@ import { KingdomAdapter } from '../api/kingdomAdapter';
 import { Sliders, CheckCircle2, RotateCcw, HardDrive, Cpu, Sparkles, Check, Server, Paintbrush } from 'lucide-react';
 import { platformDetector } from '../platform/detector';
 import { CentipedeProfile, ProfileRecommendation } from '../platform/types';
-import { HOME_VISUALS, HomeVisual } from './CentipedeWorldVisual';
+import { HOME_VISUALS, HomeVisual, CentipedeWorldVisual } from './CentipedeWorldVisual';
 import { AccessibilitySettings } from './AccessibilitySettings';
 import { HomeMediaPicker } from './HomeMediaPicker';
 import { ART_BACKGROUND } from './LocalMediaBackground';
+import { LocalMediaPreview } from './LocalMediaPreview';
 
 interface SettingsPanelProps {
   adapter: KingdomAdapter;
@@ -74,14 +75,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ adapter, homeVisua
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {HOME_VISUALS.map((profile) => {
             const selected = homeVisual === profile.id;
-            const swatch = {
-              'centipede-art': 'from-slate-950 via-blue-900 to-orange-500',
-              'custom-media': 'from-slate-900 via-slate-600 to-slate-400',
-              'centipede-world': 'from-blue-950 via-cyan-900 to-orange-500',
-              'neon-dragon': 'from-fuchsia-950 via-purple-800 to-pink-400',
-              'space-nebula': 'from-indigo-950 via-violet-700 to-cyan-400',
-              'abstract-orb': 'from-slate-950 via-blue-700 to-sky-300',
-            }[profile.id];
             return (
               <button
                 key={profile.id}
@@ -90,11 +83,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ adapter, homeVisua
                 onClick={() => onHomeVisualChange(profile.id)}
                 className={`group overflow-hidden rounded-xl border text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 ${selected ? 'border-cyan-300 bg-cyan-950/40 ring-1 ring-cyan-300/30' : 'border-slate-700 bg-slate-900/70 hover:border-slate-500'}`}
               >
-                <span aria-hidden="true" className={`relative block h-20 bg-gradient-to-br ${swatch}`}>
-                  {profile.id === 'centipede-art' ? <img src={ART_BACKGROUND} alt="" className="absolute inset-0 h-full w-full object-contain bg-slate-950" /> : <>
-                    <span className="absolute left-1/2 top-1/2 h-11 w-11 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/50 bg-white/10 shadow-[0_0_28px_rgba(103,232,249,.45)]" />
-                    <span className="absolute left-1/2 top-1/2 h-5 w-16 -translate-x-1/2 -translate-y-1/2 rotate-[-20deg] rounded-[50%] border border-white/70" />
-                  </>}
+                <span aria-hidden="true" className="relative block aspect-video overflow-hidden bg-slate-950">
+                  {profile.id === 'centipede-art' ? <img src={ART_BACKGROUND} alt="" className="absolute inset-0 h-full w-full object-contain" /> : profile.id === 'custom-media' ? <LocalMediaPreview /> : <CentipedeWorldVisual visual={profile.id} quality="LOW_POWER" motion="OFF" preview />}
                   {selected && <span className="absolute right-2 top-2 rounded-full bg-slate-950/70 px-2 py-0.5 text-[10px] font-medium text-cyan-100">Selected</span>}
                 </span>
                 <span className="block p-3">
@@ -116,7 +106,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ adapter, homeVisua
             <Server className="w-6 h-6 text-purple-400" />
             <div>
               <h3 className="text-lg font-bold text-white">Centipede OS Deployment Profile</h3>
-              <p className="text-xs text-slate-400">Select your active role or let Segmentor auto-recommend based on hardware</p>
+              <p className="text-xs text-slate-400">Choose a local profile preference; this does not provision a Kingdom role.</p>
             </div>
           </div>
           <span className="px-3 py-1 bg-purple-950/80 border border-purple-500/40 text-purple-300 font-mono text-xs font-semibold rounded-full flex items-center space-x-1.5">
@@ -128,7 +118,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ adapter, homeVisua
         {/* Hardware Suitability Explanation Banner */}
         <div className="bg-slate-900 border border-slate-700/80 p-3.5 rounded-xl text-xs space-y-1">
           <div className="text-slate-300 font-bold flex items-center justify-between">
-            <span>Reported hardware: {profileRec?.hardwareSummary || 'Not available'}</span>
+            <span>Browser client hardware estimate (not DT1 host): {profileRec?.hardwareSummary || 'Not available'}</span>
             {profileRec && <span className="text-slate-400 font-mono">{profileRec.suitabilityScore === null ? 'Not scored' : `Heuristic: ${profileRec.suitabilityScore}/100`}</span>}
           </div>
           <p className="text-slate-400">{profileRec?.explanation || 'Hardware information could not be read. Select a profile manually.'}</p>
@@ -147,7 +137,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ adapter, homeVisua
               type="button"
               onClick={() => {
                 setSelectedProfile(p.id as CentipedeProfile);
-                setSavedMessage(`Active Centipede Profile set to "${p.title}". Configuration updated!`);
+                setSavedMessage(`Local profile preference set to "${p.title}". No host role changed.`);
                 setTimeout(() => setSavedMessage(''), 3000);
               }}
               className={`p-3.5 rounded-xl border text-left transition-all relative ${
