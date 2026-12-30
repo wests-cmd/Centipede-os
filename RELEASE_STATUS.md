@@ -1,8 +1,8 @@
 # Release status
 
-Last reconciled: 2026-12-28
+Last reconciled: 2026-12-30
 Default branch: `main`
-Source commit: `22c9f86dad0b704ef554e341b67803f47756b9d3`
+Source commit: `c0f937dabf5e38c2e70dd28ec29b6a016142c1ee`
 
 ## Release identity
 - Latest documented published preview: **v1.0.1-rc.11**.
@@ -12,7 +12,9 @@ Source commit: `22c9f86dad0b704ef554e341b67803f47756b9d3`
 
 ## Verification
 - README documents RC11 release-pipeline checks and SHA-256 manifest entries for the listed preview assets.
-- This status does not claim the current main commit has passed a fresh release pipeline or real-hardware acceptance.
+- Exact-main CI run `52386663987` and CodeQL run `52386663922` passed on `c0f937dabf5e38c2e70dd28ec29b6a016142c1ee`.
+- No platform/QEMU workflow run was returned for that exact main SHA. The latest complete platform run remains `52183871156` on branch `fix/home-media-xss-workflow-permissions-20261227`, head `3d4057908b83c6b211b7668c93508a085c58bb52`; it is not current-main evidence.
+- This status does not claim a fresh current-main release pipeline or real-hardware acceptance.
 
 ## Release blockers
 - #150: real Kingdom owner-action/task flow, native host capabilities and daily-driver acceptance.
