@@ -19,7 +19,10 @@ export function requestBodyLimitForPath(options: ServerOptions, pathname: string
 }
 
 export function serve(options: ServerOptions, hostname: string) {
-  if (typeof Bun !== 'undefined') return Bun.serve({ ...options, hostname });
+  if (typeof Bun !== 'undefined') {
+    const { maxRequestBodySizeForPath: _pathLimits, ...bunOptions } = options;
+    return Bun.serve({ ...bunOptions, hostname });
+  }
   const server = createServer(async (incoming, outgoing) => {
     try {
       const chunks: Buffer[] = [];
