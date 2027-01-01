@@ -1,0 +1,43 @@
+name: v1.1 dependency lock refresh
+
+on:
+  push:
+    branches: [development/v1.1]
+    paths:
+      - 'package.json'
+      - 'bun.lock'
+      - 'tests/unit/dependency-lock.test.ts'
+      - '.github/workflows/refresh-v1.1-lock.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          ref: development/v1.1
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Regenerate the dependency lock from reviewed patched overrides
+        run: bun install
+      - name: Keep the dependency audit gate enabled
+        run: bun audit
+      - name: Verify dependency manifest was not rewritten
+        run: git diff --exit-code -- package.json
+      - name: Commit only the resolver-generated Bun lockfile
+        run: |
+          if git diff --quiet -- bun.lock; then
+            echo "The lockfile was already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bun.lock
+          git commit -m "fix(security): refresh patched v1.1 dependency lock"
+          git push origin HEAD:development/v1.1
