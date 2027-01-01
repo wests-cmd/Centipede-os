@@ -105,7 +105,8 @@ describe('owner-verified local Kingdom task channel', () => {
     expect(Buffer.byteLength(exactLimit, 'utf8')).toBe(KINGDOM_TEXT_ANALYSIS_MAX_UTF8_BYTES);
     expect((await request('text-analysis', { text: exactLimit }, headers)).status).toBe(200);
     expect((await request('text-analysis', { text: 'é'.repeat(KINGDOM_TEXT_ANALYSIS_MAX_UTF8_BYTES / 2 + 1) }, headers)).status).toBe(422);
-    expect((await request('text-analysis', { text: '  \\n ' }, headers)).status).toBe(422);
+    const blankText = '  ' + String.fromCharCode(10) + ' ';
+    expect((await request('text-analysis', { text: blankText }, headers)).status).toBe(422);
     expect(upstream).toHaveBeenCalledTimes(1);
   });
   it('supports the fixed model-free analysis action in the client only after owner unlock', async () => {
