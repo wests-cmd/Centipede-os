@@ -175,3 +175,32 @@ describe('Centipede read-only Kingdom proxy', () => {
     expect((await apiRouter.handleRequest(req)).data).toMatchObject({ state: 'unavailable', count: null });
   });
 });
+
+
+describe('Kingdom runtime identity projection', () => {
+  afterEach(() => {
+    if (originalApiUrl === undefined) delete process.env.KINGDOM_API_URL;
+    else process.env.KINGDOM_API_URL = originalApiUrl;
+    if (originalApiToken === undefined) delete process.env.KINGDOM_API_TOKEN;
+    else process.env.KINGDOM_API_TOKEN = originalApiToken;
+    globalThis.fetch = originalFetch;
+  });
+  it('projects exact fixed metadata endpoints without exposing secrets or inventing a build', async () => {
+    process.env.KINGDOM_API_URL='http://127.0.0.1:8000';
+    process.env.KINGDOM_API_TOKEN='fixture-only';
+    let calls=0;
+    globalThis.fetch=(async (url,options)=>{
+      calls++;
+      expect(String(url)).toBe('http://127.0.0.1:8000/api/system/compatibility');
+      expect(options?.method).toBe('GET');
+      return Response.json({kingdom_version:'v1TAS',version:'1.2.7',contract_version:'1.4.0',token:'private',build_revision:'99233cf'});
+    }) as typeof fetch;
+    const req={path:'/api/v1/kingdom/api/system/compatibility',method:'GET' as const,isLocalAdmin:true,query:'?secret=discard'};
+    const response=await apiRouter.handleRequest(req);
+    expect(response.data).toMatchObject({source:'/api/system/compatibility',targetOrigin:'http://127.0.0.1:8000',runtimeVersion:'v1TAS',productVersion:'1.2.7',contractVersion:'1.4.0',reportedRevision:null});
+    expect(JSON.stringify(response)).not.toContain('private');
+    expect((await apiRouter.handleRequest({...req,isLocalAdmin:false})).status).toBe(403);
+    expect((await apiRouter.handleRequest({...req,method:'POST'})).status).toBe(405);
+    expect(calls).toBe(1);
+  });
+});

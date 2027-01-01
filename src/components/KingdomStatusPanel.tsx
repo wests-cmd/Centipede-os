@@ -22,7 +22,7 @@ export const KingdomStatusPanel: React.FC<KingdomStatusPanelProps> = ({
   const [models, setModels] = useState<ModelHealth | null>(null);
   const [observations, setObservations] = useState<ObservationSummary[]>(() => Array.from({ length: 3 }, unavailableObservation));
   const detailsGeneration = useRef(0);
-  const [mode, setMode] = useState<string>('adaptive');
+  const [mode, setMode] = useState<string>('unknown');
   const [loadingAction, setLoadingAction] = useState<boolean>(false);
   const [message, setMessage] = useState<string>('');
   const [compatInfo, setCompatInfo] = useState<VersionCompatibility>(adapter.getCompatibilityInfo());
@@ -38,7 +38,7 @@ export const KingdomStatusPanel: React.FC<KingdomStatusPanelProps> = ({
       const [kRes, mRes, modeRes, observed] = await Promise.all([
         adapter.get_knights().catch(() => ({ knights: [] })),
         adapter.get_models().catch(() => null),
-        adapter.get_mode().catch(() => ({ mode: 'adaptive' })),
+        adapter.get_mode().catch(() => ({ mode: 'unknown' })),
         adapter.get_read_observations(),
       ]);
       if (generation !== detailsGeneration.current) return;
@@ -256,7 +256,7 @@ export const KingdomStatusPanel: React.FC<KingdomStatusPanelProps> = ({
             <Activity className="w-5 h-5 text-emerald-400" />
             <span>{connectionState !== 'CONNECTED' ? 'Unknown' : runtimeInfo.diagnostics?.latencyMs == null ? 'Unknown' : `${runtimeInfo.diagnostics.latencyMs}ms`}</span>
           </div>
-          <div className="text-xs text-slate-400 mt-2">Retries: {runtimeInfo.diagnostics?.reconnectAttempt || 0}</div>
+          <div className="text-xs text-slate-400 mt-2">Retries: {runtimeInfo.diagnostics?.reconnectAttempt ?? 'Unknown'}</div>
         </div>
 
         <div className="bg-slate-800/60 border border-slate-700 rounded-xl p-4">
@@ -295,7 +295,7 @@ export const KingdomStatusPanel: React.FC<KingdomStatusPanelProps> = ({
       </section>
 
       {/* Kingdom Update Center Component */}
-      <KingdomUpdateCenter runtimeInfo={runtimeInfo} />
+      <KingdomUpdateCenter runtimeInfo={runtimeInfo} sameOriginProxy={readOnly && (() => { try { return new URL(adapter.getBaseUrl()).origin === window.location.origin; } catch { return false; } })()} />
 
       {/* Swarm Knights List */}
       <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-6">

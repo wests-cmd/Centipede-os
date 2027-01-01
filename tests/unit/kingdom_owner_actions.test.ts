@@ -107,6 +107,22 @@ describe('owner-verified local Kingdom task channel', () => {
     globalThis.fetch = vi.fn(async () => Response.json({id:'target',status:'cancelled'})) as typeof fetch;
     expect((await request('tasks/target/cancel', {}, h)).data).toMatchObject({id:'target',status:'cancelled'});
   });
+  it('permits only explicit local owner approval decisions with matching receipts', async () => {
+    const login = await unlock(); const h = { 'x-centipede-action-session': login.data.sessionToken };
+    const upstream = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => Response.json({id:'appr_exact', status:'approved'}));
+    globalThis.fetch = upstream as typeof fetch;
+    expect((await request('approvals/appr_exact/approve')).status).toBe(401);
+    expect((await request('approvals/appr_exact/approve', {}, h, false)).status).toBe(403);
+    expect((await request('approvals/appr_exact/approve', {actor:'attacker'}, h)).status).toBe(422);
+    expect((await request('approvals/bad%2Fid/approve', {}, h)).status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
+    expect((await request('approvals/appr_exact/approve', {}, h)).data).toEqual({id:'appr_exact',status:'approved'});
+    expect(String(upstream.mock.calls[0][0])).toBe('https://kingdom.internal:8000/security/approvals/appr_exact/approve');
+    expect((await request('approvals/other/approve', {}, h)).status).toBe(502);
+    expect((await request('approvals/appr_exact/deny', {}, h)).status).toBe(502);
+    globalThis.fetch = vi.fn(async () => Response.json({id:'appr_exact',status:'denied'})) as typeof fetch;
+    expect((await request('approvals/appr_exact/deny', {}, h)).data).toEqual({id:'appr_exact',status:'denied'});
+  });
   it('client does not allow task submission until unlocked and sends no code in subsequent tasks', async () => {
     const client = new KingdomActions();
     await expect(client.submitTask('task')).rejects.toThrow('Unlock');
