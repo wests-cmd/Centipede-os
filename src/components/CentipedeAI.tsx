@@ -56,6 +56,17 @@ export const CentipedeAI: React.FC<CentipedeAIProps> = ({ adapter, onNavigateSec
     }
   };
 
+  const refresh = async (id: string) => {
+    try {
+      const latest = await adapter.get_task(id);
+      setTask(latest);
+      if (latest.status === 'unknown') setError('Kingdom task state unknown due to connection loss. No success is assumed.');
+      else setError('');
+    } catch (e) {
+      setError(`Could not verify Kingdom task state: ${e instanceof Error ? e.message : 'unavailable'}`);
+    }
+  };
+
   const analyzeWithKingdom = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!kingdomAnalysisText.trim() || kingdomAnalysisBusy || !unlocked || connection !== 'CONNECTED') return;
@@ -73,16 +84,6 @@ export const CentipedeAI: React.FC<CentipedeAIProps> = ({ adapter, onNavigateSec
     }
   };
 
-  const refresh = async (id: string) => {
-    try {
-      const latest = await adapter.get_task(id);
-      setTask(latest);
-      if (latest.status === 'unknown') setError('Kingdom task state unknown due to connection loss. No success is assumed.');
-      else setError('');
-    } catch (e) {
-      setError(`Could not verify Kingdom task state: ${e instanceof Error ? e.message : 'unavailable'}`);
-    }
-  };
   useEffect(() => {
     if (!task?.id || connection !== 'CONNECTED') return;
     if (['completed', 'failed', 'cancelled'].includes(task.status.toLowerCase())) return;
