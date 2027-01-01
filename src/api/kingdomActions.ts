@@ -1,4 +1,5 @@
 import type { TaskItem } from '../types';
+import { KINGDOM_TEXT_ANALYSIS_MAX_UTF8_BYTES } from './contractSpec';
 
 type Listener = (unlocked: boolean) => void;
 export interface HostFileItem { name: string; kind: 'file' | 'directory'; size: number; }
@@ -114,6 +115,19 @@ export class KingdomActions {
     const task = await this.request('tasks', { prompt });
     if (!task || typeof task.id !== 'string' || typeof task.status !== 'string') {
       throw new Error('Kingdom did not return a confirmed task ID. Inspect Tasks before retrying.');
+    }
+    return task as TaskItem;
+  }
+  /** Submit the fixed model-free native analysis tool through Kingdom's durable task authority. */
+  public async analyzeText(text: string): Promise<TaskItem> {
+    if (!this.isUnlocked()) throw new Error('Unlock the Kingdom owner session on this computer before analyzing text.');
+    if (typeof text !== 'string' || !text.trim()) throw new TypeError('Enter text before requesting built-in analysis.');
+    if (new TextEncoder().encode(text).byteLength > KINGDOM_TEXT_ANALYSIS_MAX_UTF8_BYTES) {
+      throw new RangeError('Built-in Kingdom text analysis accepts at most 2,000,000 UTF-8 bytes.');
+    }
+    const task = await this.request('text-analysis', { text });
+    if (!task || typeof task.id !== 'string' || typeof task.status !== 'string') {
+      throw new Error('Kingdom did not return a confirmed analysis task ID. Inspect Tasks before retrying.');
     }
     return task as TaskItem;
   }
