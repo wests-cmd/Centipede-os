@@ -58,3 +58,7 @@ The build and QEMU checks above passed on PR commit `7d4f09ad36e868f280854fb0301
 |---|---|---|---|---|---|---|
 | User's USB boot test machine | Legacy-style path (from report) | Unknown | Monitor showed “Unsupported Mode” | Failed | Not yet retested | Record exact model/GPU/display mode when available |
 | QEMU CI run 37413139746 | BIOS + Secure Boot UEFI | Emulated | Virtual display | Passed | Passed | Exact ISO reached desktop readiness in all four BIOS/UEFI × normal/Safe Graphics combinations; 2026-10-06 |
+
+## Native-first candidate
+
+The native-first branch disables automatic browser launch. Its new boot gate observes XFCE session components separately from local dashboard HTTP health; the combined image gate still requires both. Physical snapshot checks now observe the actual Xfwm4 window-manager identity instead of requiring an open browser. These are readiness observations, not proof of usable native apps, recovery, or installed hardware operation. See [Native-first desktop](NATIVE_FIRST_DESKTOP.md).

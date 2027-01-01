@@ -95,5 +95,48 @@ class DesktopReadinessTests(unittest.TestCase):
             self.assertFalse(self.readiness.desktop_browser_running(1000))
 
 
+    def test_native_components_require_real_user_executable_and_ignore_exited_process(self):
+        names = ["xfce4-session", "xfwm4", "xfce4-panel", "xfdesktop", "xfdesktop", "xfce4-panel"]
+        entries = [SimpleNamespace(name=str(i)) for i in range(100, 106)]
+        def opened(path, *args, **kwargs):
+            pid = int(path.split("/")[2])
+            if pid == 105:
+                raise ProcessLookupError(3, "exited")
+            uid = 0 if pid == 104 else 1000
+            return io.StringIO(f"Uid:\t{uid}\t{uid}\t{uid}\t{uid}\nState:\tS\n")
+        def executable(path):
+            pid = int(path.split("/")[2])
+            return "/usr/bin/" + names[pid - 100]
+        with patch.object(self.readiness.os, "scandir", return_value=entries), patch("builtins.open", side_effect=opened), patch.object(self.readiness.os, "readlink", side_effect=executable):
+            self.assertEqual(self.readiness.native_desktop_components(1000), self.readiness.NATIVE_COMPONENTS)
+        with patch.object(self.readiness.os, "scandir", return_value=entries[0:3]+entries[4:]), patch("builtins.open", side_effect=opened), patch.object(self.readiness.os, "readlink", side_effect=executable):
+            self.assertNotIn("xfdesktop", self.readiness.native_desktop_components(1000))
+
+    def test_dashboard_is_optional_and_has_native_menu_entry(self):
+        root = pathlib.Path(__file__).resolve().parents[1] / "packaging/live-build/config/includes.chroot"
+        auto = (root / "etc/xdg/autostart/centipede-desktop.desktop").read_text()
+        menu = (root / "usr/share/applications/centipede-dashboard.desktop").read_text()
+        self.assertIn("Hidden=true", auto)
+        self.assertIn("Exec=/usr/local/bin/centipede-desktop", menu)
+        self.assertIn("Terminal=false", menu)
+
+    def test_native_ready_marker_does_not_require_web_or_chromium(self):
+        r = self.readiness
+        with patch.object(r.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1000)), \
+             patch.object(r.time, "monotonic", side_effect=[0, 1, 121]), \
+             patch.object(r.time, "sleep"), \
+             patch.object(r.urllib.request, "urlopen", side_effect=OSError("offline")), \
+             patch.object(r, "native_desktop_components", return_value=r.NATIVE_COMPONENTS), \
+             patch.object(r, "daily_apps_installed", return_value=True), \
+             patch.object(r.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout="inactive")), \
+             patch.object(r, "desktop_browser_running", side_effect=AssertionError("browser must not gate native readiness")), \
+             patch.object(r, "emit_marker") as emit, \
+             patch("builtins.open", side_effect=lambda *args, **kwargs: io.StringIO("boot=live")):
+            self.assertEqual(r.main(), 1)  # Combined image still fails for the broken web service.
+            messages = [c.args[0] for c in emit.call_args_list]
+            self.assertTrue(any(m.startswith("CENTIPEDE_NATIVE_SESSION_READY:") for m in messages))
+            self.assertFalse(any(m.startswith("CENTIPEDE_DESKTOP_READY:") for m in messages))
+
+
 if __name__ == '__main__':
     unittest.main()
