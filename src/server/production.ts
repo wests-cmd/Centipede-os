@@ -5,6 +5,10 @@ import { apiRouter, ApiRequest } from './routes';
 import { isLocalAdminRequest } from './requestTrust';
 import { SelectedKnowledgeSources } from './selectedKnowledgeSources';
 import { handleSelectedKnowledgeRequest } from './selectedKnowledgeRoutes';
+import {
+  KINGDOM_TEXT_ANALYSIS_ACTION_PATH,
+  KINGDOM_TEXT_ANALYSIS_MAX_REQUEST_BODY_BYTES,
+} from '../api/contractSpec';
 import { serve, ServerOptions, staticFile } from './httpRuntime';
 
 const root = process.cwd();
@@ -30,8 +34,11 @@ const selectedSources = () => knowledgeSources ??= new SelectedKnowledgeSources(
 
 const serverOptions: ServerOptions = {
   port,
-  // Restrict request size; pairing requests are tiny JSON documents.
-  maxRequestBodySize: 1024 * 1024,
+  // Bun uses the global ceiling; the path-specific guard below keeps every
+  // endpoint at 1 MiB except the fixed Kingdom text-analysis action.
+  maxRequestBodySize: KINGDOM_TEXT_ANALYSIS_MAX_REQUEST_BODY_BYTES,
+  maxRequestBodySizeForPath: (pathname) => pathname === KINGDOM_TEXT_ANALYSIS_ACTION_PATH
+    ? KINGDOM_TEXT_ANALYSIS_MAX_REQUEST_BODY_BYTES : 1024 * 1024,
   async fetch(request, server) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
@@ -41,8 +48,19 @@ const serverOptions: ServerOptions = {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
       let body: unknown;
       if (request.method === 'POST') {
-        try { body = await request.json(); }
-        catch { return Response.json({ error: 'Invalid JSON body.' }, { status: 400 }); }
+        const bodyLimit = url.pathname === KINGDOM_TEXT_ANALYSIS_ACTION_PATH
+          ? KINGDOM_TEXT_ANALYSIS_MAX_REQUEST_BODY_BYTES : 1024 * 1024;
+        const declaredLength = Number(request.headers.get('content-length') || 0);
+        if (Number.isFinite(declaredLength) && declaredLength > bodyLimit)
+          return Response.json({ error: 'Request body exceeded the allowed size.' }, { status: 413 });
+        try {
+          const rawBody = await request.arrayBuffer();
+          if (rawBody.byteLength > bodyLimit)
+            return Response.json({ error: 'Request body exceeded the allowed size.' }, { status: 413 });
+          body = JSON.parse(new TextDecoder().decode(rawBody));
+        } catch {
+          return Response.json({ error: 'Invalid JSON body.' }, { status: 400 });
+        }
       }
       const apiRequest: ApiRequest = {
         path: url.pathname,

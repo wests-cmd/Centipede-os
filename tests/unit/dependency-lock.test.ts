@@ -8,8 +8,10 @@ const parsedLock = JSON.parse(bunLock.replace(/,\s*([}\]])/g, '$1'));
 
 const dependencyPins = {
   'cross-spawn': '7.1.2',
-  minimatch: '11.0.19',
-  tar: '8.0.4',
+  '@isaacs/nonrecursive-glob-match': '1.1.13',
+  glob: '15.0.14',
+  minimatch: '11.0.25',
+  tar: '8.2.4',
 } as const;
 
 describe('known dependency security pins', () => {

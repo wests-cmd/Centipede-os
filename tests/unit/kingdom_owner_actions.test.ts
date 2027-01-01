@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRouter } from '../../src/server/routes';
 import { resetOwnerActionSessionsForTests } from '../../src/server/kingdomAction';
 import { KingdomActions } from '../../src/api/kingdomActions';
+import { KINGDOM_TEXT_ANALYSIS_TOOL, KINGDOM_TEXT_ANALYSIS_MAX_UTF8_BYTES } from '../../src/api/contractSpec';
 
 const originalFetch = globalThis.fetch;
 const originalUrl = process.env.KINGDOM_API_URL;
@@ -77,6 +78,52 @@ describe('owner-verified local Kingdom task channel', () => {
     globalThis.fetch = vi.fn(async () => new Response('', { status: 403 })) as typeof fetch;
     const forbidden = await request('tasks', { prompt: 'audit' }, headers);
     expect(forbidden.status).toBe(403);
+  });
+  it('submits model-free text analysis as a fixed durable Kingdom task and ignores caller metadata', async () => {
+    const login = await unlock();
+    const headers = { 'x-centipede-action-session': login.data.sessionToken };
+    const text = '  local notes\\nsecond line  ';
+    const upstream = vi.fn(async (_url: RequestInfo | URL, _options?: RequestInit) =>
+      new Response(JSON.stringify({ id: 'analysis_task_1', status: 'queued', prompt: text }), { status: 201 }));
+    globalThis.fetch = upstream as typeof fetch;
+    const result = await request('text-analysis', { text, metadata: { tool: 'process.run@1.0.0', actor_id: 'attacker' } }, headers);
+    expect(result.status).toBe(200);
+    expect(result.data).toMatchObject({ id: 'analysis_task_1', status: 'queued' });
+    const [url, options] = upstream.mock.calls[0];
+    expect(String(url)).toBe('https://kingdom.internal:8000/tasks');
+    expect(JSON.parse(String(options?.body))).toEqual({
+      prompt: text,
+      metadata: { type: 'user_task', tool: KINGDOM_TEXT_ANALYSIS_TOOL },
+    });
+  });
+  it('enforces the inclusive Kingdom UTF-8 byte limit before forwarding text analysis', async () => {
+    const login = await unlock();
+    const headers = { 'x-centipede-action-session': login.data.sessionToken };
+    const upstream = vi.fn(async () => Response.json({ id: 'analysis_task_2', status: 'queued' }, { status: 201 }));
+    globalThis.fetch = upstream as typeof fetch;
+    const exactLimit = 'é'.repeat(KINGDOM_TEXT_ANALYSIS_MAX_UTF8_BYTES / 2);
+    expect(Buffer.byteLength(exactLimit, 'utf8')).toBe(KINGDOM_TEXT_ANALYSIS_MAX_UTF8_BYTES);
+    expect((await request('text-analysis', { text: exactLimit }, headers)).status).toBe(200);
+    expect((await request('text-analysis', { text: 'é'.repeat(KINGDOM_TEXT_ANALYSIS_MAX_UTF8_BYTES / 2 + 1) }, headers)).status).toBe(422);
+    const blankText = '  ' + String.fromCharCode(10) + ' ';
+    expect((await request('text-analysis', { text: blankText }, headers)).status).toBe(422);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+  it('supports the fixed model-free analysis action in the client only after owner unlock', async () => {
+    const client = new KingdomActions();
+    await expect(client.analyzeText('notes')).rejects.toThrow('Unlock');
+    const upstream = vi.fn(async (url: RequestInfo | URL, _options?: RequestInit) => {
+      if (String(url).endsWith('/unlock')) return Response.json({ sessionToken: 'b'.repeat(64), expiresAt: Date.now() + 100_000 });
+      return Response.json({ id: 'analysis_client_1', status: 'queued' });
+    });
+    globalThis.fetch = upstream as typeof fetch;
+    await client.unlock('owner-code-to-be-sent-once');
+    const task = await client.analyzeText('notes');
+    expect(task.id).toBe('analysis_client_1');
+    expect(String(upstream.mock.calls[1][0])).toBe('/api/v1/kingdom/actions/text-analysis');
+    expect(JSON.parse(String(upstream.mock.calls[1][1]?.body))).toEqual({ text: 'notes' });
+    expect(String(upstream.mock.calls[1][1]?.body)).not.toContain('owner-code-to-be-sent-once');
+    await expect(client.analyzeText('é'.repeat(KINGDOM_TEXT_ANALYSIS_MAX_UTF8_BYTES / 2 + 1))).rejects.toThrow('2,000,000 UTF-8 bytes');
   });
   it('supports only fixed task actions and rejects malformed IDs or session reuse after credential rotation', async () => {
     const login = await unlock(); const h = { 'x-centipede-action-session': login.data.sessionToken };

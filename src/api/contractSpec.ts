@@ -4,6 +4,13 @@
 import { KingdomCompatibilityManifest } from '../types';
 import { KINGDOM_PROTOCOL_MAJOR, KINGDOM_PROTOCOL_MIN_MINOR } from '../version';
 
+/** Fixed, model-free native analysis contract exposed by Kingdom v1.3 runtimes. */
+export const KINGDOM_TEXT_ANALYSIS_TOOL = 'text.analyze@1.0.0';
+export const KINGDOM_TEXT_ANALYSIS_MAX_UTF8_BYTES = 2_000_000;
+/** JSON may expand control characters; allow enough wire bytes for the UTF-8 text limit. */
+export const KINGDOM_TEXT_ANALYSIS_ACTION_PATH = '/api/v1/kingdom/actions/text-analysis';
+export const KINGDOM_TEXT_ANALYSIS_MAX_REQUEST_BODY_BYTES = 12_100_000;
+
 export interface ContractEndpointSpec {
   path: string;
   method: 'GET' | 'POST' | 'PUT' | 'DELETE';

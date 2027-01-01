@@ -6,22 +6,36 @@ interface Peer { requestIP(request: Request): { address: string } | null }
 export interface ServerOptions {
   port: number;
   maxRequestBodySize: number;
+  /** Optional lower per-path limit; never exceeds the global server ceiling. */
+  maxRequestBodySizeForPath?: (pathname: string) => number;
   fetch(request: Request, server: Peer): Promise<Response>;
 }
 
 /** Transport adapter only: the production router remains the single authority boundary. */
+export function requestBodyLimitForPath(options: ServerOptions, pathname: string): number {
+  const pathLimit = options.maxRequestBodySizeForPath?.(pathname);
+  return Number.isSafeInteger(pathLimit) && pathLimit! > 0
+    ? Math.min(pathLimit!, options.maxRequestBodySize) : options.maxRequestBodySize;
+}
+
 export function serve(options: ServerOptions, hostname: string) {
-  if (typeof Bun !== 'undefined') return Bun.serve({ ...options, hostname });
+  if (typeof Bun !== 'undefined') {
+    const { maxRequestBodySizeForPath: _pathLimits, ...bunOptions } = options;
+    return Bun.serve({ ...bunOptions, hostname });
+  }
   const server = createServer(async (incoming, outgoing) => {
     try {
       const chunks: Buffer[] = [];
       let bytes = 0;
-      if (Number(incoming.headers['content-length']) > options.maxRequestBodySize) {
+      const pathname = incoming.url?.startsWith('/')
+        ? new URL(incoming.url, 'http://localhost').pathname : '/';
+      const bodyLimit = requestBodyLimitForPath(options, pathname);
+      if (Number(incoming.headers['content-length']) > bodyLimit) {
         outgoing.writeHead(413).end(); incoming.resume(); return;
       }
       for await (const chunk of incoming) {
         bytes += chunk.length;
-        if (bytes > options.maxRequestBodySize) {
+        if (bytes > bodyLimit) {
           outgoing.writeHead(413).end(); incoming.resume(); return;
         }
         chunks.push(chunk);

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { ApiRequest, ApiResponse } from './routes';
 import { trustedKingdomBase } from './kingdomUpstream';
+import { KINGDOM_TEXT_ANALYSIS_MAX_UTF8_BYTES, KINGDOM_TEXT_ANALYSIS_TOOL } from '../api/contractSpec';
 
 const PREFIX = '/api/v1/kingdom/actions';
 const SESSION_MS = 15 * 60_000;
@@ -154,6 +155,21 @@ export async function handleKingdomAction(req: ApiRequest): Promise<ApiResponse 
       return { status: 422, error: 'Task prompt must be 1–50,000 characters.' };
     }
     return forwardTaskAction(config, '/tasks', { prompt: prompt.trim(), metadata: { client: 'centipede_os_owner_ui' } });
+  }
+  if (req.path === `${PREFIX}/text-analysis`) {
+    const text = req.body?.text;
+    if (typeof text !== 'string' || !text.trim()) {
+      return { status: 422, error: 'Enter text before requesting built-in analysis.' };
+    }
+    if (Buffer.byteLength(text, 'utf8') > KINGDOM_TEXT_ANALYSIS_MAX_UTF8_BYTES) {
+      return { status: 422, error: 'Built-in Kingdom text analysis accepts at most 2,000,000 UTF-8 bytes.' };
+    }
+    // The tool and task type are server-owned. Ignore caller-supplied metadata,
+    // model profiles, capabilities, actors and executor hints.
+    return forwardTaskAction(config, '/tasks', {
+      prompt: text,
+      metadata: { type: 'user_task', tool: KINGDOM_TEXT_ANALYSIS_TOOL },
+    });
   }
   const cancel = req.path.match(/^\/api\/v1\/kingdom\/actions\/tasks\/([A-Za-z0-9_-]{1,128})\/cancel$/);
   if (cancel) return forwardTaskAction(config, `/tasks/${cancel[1]}/cancel`, undefined, cancel[1]);

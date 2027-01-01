@@ -28,6 +28,8 @@ export const CentipedeAI: React.FC<CentipedeAIProps> = ({ adapter, onNavigateSec
   const [offlineAnswer, setOfflineAnswer] = useState('');
   const [offlineError, setOfflineError] = useState('');
   const [offlineBusy, setOfflineBusy] = useState(false);
+  const [kingdomAnalysisText, setKingdomAnalysisText] = useState('');
+  const [kingdomAnalysisBusy, setKingdomAnalysisBusy] = useState(false);
   useEffect(() => adapter.subscribeConnection(setConnection), [adapter]);
   useEffect(() => kingdomActions.subscribe(setUnlocked), []);
 
@@ -64,6 +66,24 @@ export const CentipedeAI: React.FC<CentipedeAIProps> = ({ adapter, onNavigateSec
       setError(`Could not verify Kingdom task state: ${e instanceof Error ? e.message : 'unavailable'}`);
     }
   };
+
+  const analyzeWithKingdom = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!kingdomAnalysisText.trim() || kingdomAnalysisBusy || !unlocked || connection !== 'CONNECTED') return;
+    setKingdomAnalysisBusy(true);
+    setError('');
+    try {
+      const accepted = await kingdomActions.analyzeText(kingdomAnalysisText);
+      setTask(accepted);
+      setKingdomAnalysisText('');
+      await refresh(accepted.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Kingdom built-in text analysis was not accepted.');
+    } finally {
+      setKingdomAnalysisBusy(false);
+    }
+  };
+
   useEffect(() => {
     if (!task?.id || connection !== 'CONNECTED') return;
     if (['completed', 'failed', 'cancelled'].includes(task.status.toLowerCase())) return;
@@ -128,6 +148,23 @@ export const CentipedeAI: React.FC<CentipedeAIProps> = ({ adapter, onNavigateSec
     </section>
     <NavigationShortcuts />
     <KingdomActionUnlock />
+    <section className="bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-3" aria-label="Kingdom built-in text analysis">
+      <div className="space-y-1">
+        <h3 className="text-white font-semibold">Built-in text analysis — no model required</h3>
+        <p className="text-sm text-slate-300">Sends a durable task to Kingdom's native text analyzer. It uses no model provider or profile. Kingdom remains responsible for task admission, execution and verification; Centipede only submits and observes the task.</p>
+        <p className="text-xs text-slate-400">Maximum input: 2,000,000 UTF-8 bytes. Requires a connected Kingdom runtime and the local owner session.</p>
+      </div>
+      <form onSubmit={analyzeWithKingdom} className="space-y-2">
+        <label htmlFor="kingdom-native-text-analysis" className="block text-sm font-semibold text-slate-200">Text to analyze</label>
+        <textarea id="kingdom-native-text-analysis" rows={4} maxLength={2_000_000} value={kingdomAnalysisText}
+          onChange={event => setKingdomAnalysisText(event.target.value)}
+          placeholder="Paste notes or text for model-free analysis..." className="w-full bg-slate-950 border border-slate-600 text-white p-3 rounded-xl" />
+        <button type="submit" disabled={kingdomAnalysisBusy || !unlocked || connection !== 'CONNECTED' || !kingdomAnalysisText.trim()}
+          className="bg-blue-700 hover:bg-blue-600 text-white rounded-xl px-4 py-2 disabled:opacity-50">
+          {kingdomAnalysisBusy ? 'Submitting to Kingdom…' : 'Analyze with Kingdom'}
+        </button>
+      </form>
+    </section>
     {connection !== 'CONNECTED' && <p role="status" className="bg-slate-900 border border-red-700 rounded-xl p-3 text-red-300">
       Kingdom read connection: {connection}. Existing work cannot be verified until connected.
     </p>}
