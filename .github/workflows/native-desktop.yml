@@ -5,6 +5,9 @@ on:
     paths:
       - 'packaging/live-build/**'
       - 'scripts/test_native_desktop*.py'
+      - 'scripts/centipede-system-tools.py'
+      - 'scripts/test_native_system_tools.py'
+      - 'scripts/build-live-image.sh'
       - '.github/workflows/native-desktop.yml'
   workflow_dispatch:
 permissions:
@@ -26,6 +29,8 @@ jobs:
           sudo apt-get "${apt_options[@]}" install -y --no-install-recommends xvfb xauth openbox xterm wmctrl x11-utils x11-xserver-utils python3-tk xclip
       - name: Verify X11 geometry, confirmation and clipboard handoff
         run: CENTIPEDE_TEST_X11=1 xvfb-run -a python3 -m unittest discover -s scripts -p test_native_desktop_x11.py -v
+      - name: Verify native system and recovery UI, authorized key import and private callback
+        run: xvfb-run -a python3 scripts/test_native_system_tools.py -v
   offline-speech:
     name: Real Debian Bookworm offline speech fixture
     runs-on: ubuntu-24.04

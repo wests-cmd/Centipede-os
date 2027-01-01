@@ -86,7 +86,7 @@ export const AppLauncher: React.FC<AppLauncherProps> = ({
     { id: 'memory', name: 'Saved information', icon: Brain, description: 'Review information stored by Centipede.' },
     { id: 'skills', name: 'Capabilities', icon: Cpu, description: 'See which abilities are available to Centipede.' },
     { id: 'maps', name: 'Network map', icon: Map, description: 'View connected Kingdom nodes.' },
-    { id: 'terminal', name: 'Command line', icon: Terminal, description: 'Advanced system commands.' },
+    { id: 'terminal', name: 'Command line', icon: Terminal, description: 'Kingdom API console, not the Linux shell. Open Centipede System & Recovery for the native terminal.' },
     { id: 'settings', name: 'Settings', icon: Sliders, description: 'Change connection and display settings.' },
   ];
 
